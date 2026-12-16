@@ -1,68 +1,27 @@
 import 'package:flutter/material.dart';
 
+import '../model/assignment.dart';
+import '../model/assignment_priority.dart';
+import '../model/assignment_status.dart';
+import '../service/priority_service.dart';
+import '../utils/date_formatters.dart';
+import '../widgets/shared/wireframe_add_button.dart';
 import 'assignment_details_screen.dart';
 import 'assignment_form_screen.dart';
-import '../widgets/shared/wireframe_add_button.dart';
 
 enum AssignmentFilter { all, pending, completed }
 
-class AssignmentPreview {
-  const AssignmentPreview({
-    required this.title,
-    required this.subject,
-    required this.dueDate,
-    required this.status,
-    required this.priority,
-    required this.effortMinutes,
-    required this.description,
-    this.overdue = false,
+class AssignmentListScreen extends StatefulWidget {
+  const AssignmentListScreen({
+    super.key,
+    required this.assignments,
+    required this.onAssignmentAdded,
+    required this.onAssignmentUpdated,
   });
 
-  final String title;
-  final String subject;
-  final String dueDate;
-  final String status;
-  final String priority;
-  final int effortMinutes;
-  final String description;
-  final bool overdue;
-
-  bool get completed => status == 'Completed';
-}
-
-const wireframeAssignments = [
-  AssignmentPreview(
-    title: 'History essay',
-    subject: 'History',
-    dueDate: 'Fri, 4 Dec at 5:00 PM',
-    status: 'Pending',
-    priority: 'Medium',
-    effortMinutes: 120,
-    description: 'Compare two primary sources.',
-  ),
-  AssignmentPreview(
-    title: 'Lab reflection',
-    subject: 'Biology',
-    dueDate: 'Tue, 1 Dec',
-    status: 'Pending',
-    priority: 'High',
-    effortMinutes: 60,
-    description: 'Summarize the lab results.',
-    overdue: true,
-  ),
-  AssignmentPreview(
-    title: 'Statistics quiz',
-    subject: 'Statistics',
-    dueDate: 'Thu, 3 Dec',
-    status: 'Completed',
-    priority: 'None',
-    effortMinutes: 45,
-    description: 'Chapter 4 practice quiz.',
-  ),
-];
-
-class AssignmentListScreen extends StatefulWidget {
-  const AssignmentListScreen({super.key});
+  final List<Assignment> assignments;
+  final Future<void> Function(Assignment assignment) onAssignmentAdded;
+  final Future<void> Function(Assignment assignment) onAssignmentUpdated;
 
   @override
   State<AssignmentListScreen> createState() => _AssignmentListScreenState();
@@ -70,29 +29,38 @@ class AssignmentListScreen extends StatefulWidget {
 
 class _AssignmentListScreenState extends State<AssignmentListScreen> {
   AssignmentFilter _filter = AssignmentFilter.all;
+  final _priorityService = PriorityService();
+
+  Future<void> _openAddForm() async {
+    final assignment = await Navigator.of(context).push<Assignment>(
+      MaterialPageRoute<Assignment>(
+        builder: (_) => const AssignmentFormScreen(),
+      ),
+    );
+    if (assignment == null) return;
+
+    await widget.onAssignmentAdded(assignment);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Assignment saved.')));
+  }
 
   @override
   Widget build(BuildContext context) {
-    final assignments = wireframeAssignments.where((assignment) {
+    final assignments = widget.assignments.where((assignment) {
       return switch (_filter) {
         AssignmentFilter.all => true,
-        AssignmentFilter.pending => !assignment.completed,
-        AssignmentFilter.completed => assignment.completed,
+        AssignmentFilter.pending =>
+          assignment.status == AssignmentStatus.pending,
+        AssignmentFilter.completed =>
+          assignment.status == AssignmentStatus.completed,
       };
     }).toList();
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Assignment List'),
-        actions: [
-          WireframeAddButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const AssignmentFormScreen(),
-              ),
-            ),
-          ),
-        ],
+        actions: [WireframeAddButton(onPressed: _openAddForm)],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
@@ -128,11 +96,18 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
             for (final assignment in assignments) ...[
               _AssignmentTile(
                 assignment: assignment,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => AssignmentDetailsScreen(item: assignment),
-                  ),
-                ),
+                priority: _priorityService.calculatePriority(assignment),
+                overdue: _priorityService.isOverdue(assignment),
+                onTap: () async {
+                  final updated = await Navigator.of(context).push<Assignment>(
+                    MaterialPageRoute<Assignment>(
+                      builder: (_) => AssignmentDetailsScreen(item: assignment),
+                    ),
+                  );
+                  if (updated != null) {
+                    await widget.onAssignmentUpdated(updated);
+                  }
+                },
               ),
               const SizedBox(height: 5),
             ],
@@ -182,44 +157,60 @@ class _EmptyResultsSection extends StatelessWidget {
 }
 
 class _AssignmentTile extends StatelessWidget {
-  const _AssignmentTile({required this.assignment, required this.onTap});
+  const _AssignmentTile({
+    required this.assignment,
+    required this.priority,
+    required this.overdue,
+    required this.onTap,
+  });
 
-  final AssignmentPreview assignment;
+  final Assignment assignment;
+  final AssignmentPriority? priority;
+  final bool overdue;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(9),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    assignment.title,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${assignment.subject} · Due ${assignment.dueDate.split(' at ').first}',
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    assignment.completed
-                        ? 'Completed'
-                        : 'Pending · ${assignment.priority} priority${assignment.overdue ? ' · Overdue' : ''}',
-                  ),
-                ],
+  Widget build(BuildContext context) {
+    final status = assignment.status == AssignmentStatus.completed
+        ? 'Completed'
+        : 'Pending · ${_priorityLabel(priority)}${overdue ? ' · Overdue' : ''}';
+
+    return Card(
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(9),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      assignment.title,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      '${assignment.subject.name} · Due ${formatDueDate(assignment.deadline, includeTime: false)}',
+                    ),
+                    const SizedBox(height: 12),
+                    Text(status),
+                  ],
+                ),
               ),
-            ),
-            const Icon(Icons.chevron_right, size: 18),
-          ],
+              const Icon(Icons.chevron_right, size: 18),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
+
+String _priorityLabel(AssignmentPriority? priority) => switch (priority) {
+  AssignmentPriority.low => 'Low priority',
+  AssignmentPriority.medium => 'Medium priority',
+  AssignmentPriority.high => 'High priority',
+  AssignmentPriority.notSet || null => 'Not Set',
+};

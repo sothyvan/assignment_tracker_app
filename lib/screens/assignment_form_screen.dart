@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/shared/form_action_bar.dart';
+import '../model/assignment.dart';
+import '../model/assignment_status.dart';
+import '../model/subject.dart';
+import '../utils/date_formatters.dart';
 import '../widgets/shared/date_time_field.dart';
+import '../widgets/shared/form_action_bar.dart';
 import '../widgets/shared/status_message_section.dart';
-import 'assignment_list_screen.dart';
 import 'subject_form_screen.dart';
 
 class AssignmentFormScreen extends StatefulWidget {
@@ -14,7 +17,7 @@ class AssignmentFormScreen extends StatefulWidget {
     this.requiredForPlanning = false,
   });
 
-  final AssignmentPreview? item;
+  final Assignment? item;
   final bool isEditing;
   final bool requiredForPlanning;
 
@@ -25,31 +28,68 @@ class AssignmentFormScreen extends StatefulWidget {
 class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _titleController;
-  String _subject = 'History';
+  late final TextEditingController _effortController;
+  late final TextEditingController _descriptionController;
+  String? _subjectName;
+  DateTime? _deadline;
+  bool _submitted = false;
+
+  static const _subjects = ['History', 'Biology', 'Statistics', 'Literature'];
 
   @override
   void initState() {
     super.initState();
-    _titleController = TextEditingController(
-      text: widget.item?.title ?? 'History essay',
+    final item = widget.item;
+    _titleController = TextEditingController(text: item?.title ?? '');
+    _effortController = TextEditingController(
+      text: item?.estimatedEffort == null
+          ? ''
+          : '${(item!.estimatedEffort! * 60).round()}',
     );
-    _subject = widget.item?.subject ?? 'History';
+    _descriptionController = TextEditingController(
+      text: item?.description ?? '',
+    );
+    _subjectName = item?.subject.name;
+    _deadline = item?.deadline;
   }
 
   @override
   void dispose() {
     _titleController.dispose();
+    _effortController.dispose();
+    _descriptionController.dispose();
     super.dispose();
   }
 
   void _save() {
-    if (!_formKey.currentState!.validate()) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Assignment save will be connected to local storage.'),
-      ),
+    setState(() => _submitted = true);
+    final valid = _formKey.currentState!.validate();
+    if (!valid || _deadline == null || _subjectName == null) return;
+
+    final effortText = _effortController.text.trim();
+    final effortMinutes = effortText.isEmpty ? null : int.parse(effortText);
+    final subjectId = _subjectId(_subjectName!);
+    final assignment = Assignment(
+      id: widget.item?.id ?? DateTime.now().microsecondsSinceEpoch,
+      title: _titleController.text.trim(),
+      subject: Subject(id: subjectId, name: _subjectName!),
+      description: _descriptionController.text.trim().isEmpty
+          ? null
+          : _descriptionController.text.trim(),
+      deadline: _deadline!,
+      estimatedEffort: effortMinutes == null ? null : effortMinutes / 60,
+      status: widget.item?.status ?? AssignmentStatus.pending,
     );
+    Navigator.of(context).pop(assignment);
   }
+
+  int _subjectId(String name) => switch (name) {
+    'History' => 1,
+    'Biology' => 2,
+    'Statistics' => 3,
+    'Literature' => 4,
+    _ => name.hashCode.abs(),
+  };
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -71,7 +111,6 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
                 const Text('Title'),
                 TextFormField(
                   controller: _titleController,
-                  decoration: const InputDecoration(),
                   validator: (value) => value == null || value.trim().isEmpty
                       ? 'Enter an assignment title.'
                       : null,
@@ -79,22 +118,23 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
                 const SizedBox(height: 7),
                 const Text('Subject'),
                 DropdownButtonFormField<String>(
-                  initialValue: _subject,
+                  initialValue: _subjectName,
                   decoration: const InputDecoration(),
-                  items: const [
-                    DropdownMenuItem(value: 'History', child: Text('History')),
-                    DropdownMenuItem(value: 'Biology', child: Text('Biology')),
-                    DropdownMenuItem(
-                      value: 'Statistics',
-                      child: Text('Statistics'),
+                  items: [
+                    ..._subjects.map(
+                      (subject) => DropdownMenuItem(
+                        value: subject,
+                        child: Text(subject),
+                      ),
                     ),
-                    DropdownMenuItem(
-                      value: 'Literature',
-                      child: Text('Literature'),
-                    ),
+                    if (_subjectName != null &&
+                        !_subjects.contains(_subjectName))
+                      DropdownMenuItem(
+                        value: _subjectName,
+                        child: Text(_subjectName!),
+                      ),
                   ],
-                  onChanged: (value) =>
-                      setState(() => _subject = value ?? _subject),
+                  onChanged: (value) => setState(() => _subjectName = value),
                   validator: (value) => value == null || value.isEmpty
                       ? 'Enter a subject name.'
                       : null,
@@ -112,32 +152,41 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
                 ),
                 DateTimeField(
                   label: 'Deadline',
-                  value: DateTime(2026, 12, 4, 17),
+                  value: _deadline,
                   pickerMode: DateTimePickerMode.dateTime,
-                  onChanged: _ignoreDateChange,
-                  displayValue: widget.item?.dueDate ?? 'Fri, 4 Dec at 5:00 PM',
+                  onChanged: (value) => setState(() => _deadline = value),
+                  errorText: _submitted && _deadline == null
+                      ? 'Choose a deadline.'
+                      : null,
+                  displayValue: _deadline == null
+                      ? null
+                      : formatDueDate(_deadline!),
                 ),
                 const SizedBox(height: 7),
                 const Text('Estimated effort (optional)'),
                 TextFormField(
-                  initialValue: widget.requiredForPlanning
-                      ? ''
-                      : '${widget.item?.effortMinutes ?? 120}',
+                  controller: _effortController,
                   keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    hintText: '120',
-                    suffixText: 'min',
-                  ),
+                  decoration: const InputDecoration(suffixText: 'min'),
+                  validator: (value) {
+                    final text = value?.trim() ?? '';
+                    if (text.isEmpty && widget.requiredForPlanning) {
+                      return 'Enter estimated effort to plan study time.';
+                    }
+                    if (text.isEmpty) return null;
+                    final minutes = int.tryParse(text);
+                    if (minutes == null || minutes <= 0) {
+                      return 'Enter a number of minutes greater than zero.';
+                    }
+                    return null;
+                  },
                 ),
                 const SizedBox(height: 7),
                 const Text('Description (optional)'),
                 TextFormField(
-                  initialValue:
-                      widget.item?.description ??
-                      'Compare two primary sources.',
-                  decoration: const InputDecoration(
-                    hintText: 'Compare two primary sources.',
-                  ),
+                  controller: _descriptionController,
+                  minLines: 1,
+                  maxLines: 3,
                 ),
               ],
             ),
@@ -156,5 +205,3 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
     ),
   );
 }
-
-void _ignoreDateChange(DateTime? value) {}

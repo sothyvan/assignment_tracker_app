@@ -14,7 +14,7 @@ An offline Flutter app for students to organize assignments and plan study time.
 
 The current UI follows the Milestone 3 low-fidelity wireframe direction: black text, white backgrounds, plain rectangular outlines, and no final color styling. It includes Assignment List, Assignment Details, Assignment Form, Subject Form, Weekly Availability, Availability Block Form, Study Planning, Study Session Form, and Study Plan screens. Filters are All, Pending, and Completed. Shared widgets live under `lib/widgets/shared/`.
 
-Sample assignment, availability, and session entries are wireframe content. Save, edit, delete, status, availability, and booking operations are not connected yet; those will be implemented one feature at a time. Notifications and reminders are excluded from the current scope.
+Assignments are stored locally using `shared_preferences`. The sample assignments are seeded on first launch, and new assignments persist across app restarts. Assignment form validation covers the required title, subject, and deadline. Status changes, deletion, availability persistence, and study-session booking are not connected yet. Notifications and reminders are excluded from the current scope.
 
 ## Project structure
 
@@ -32,5 +32,7 @@ test/          # Service tests
 
 ```sh
 flutter pub get
-flutter run
+flutter run -d chrome
 ```
+
+The `web_dev_config.yaml` file fixes the Chrome development server to port `8080`, so the normal run command keeps using the same browser storage origin. Browser storage is scoped to the site origin, including its port. Flutter 3.38 or newer is required for this configuration file; command-line port options take precedence over it.
