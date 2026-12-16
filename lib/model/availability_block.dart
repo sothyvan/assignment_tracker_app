@@ -1,12 +1,4 @@
-enum Weekday {
-  monday,
-  tuesday,
-  wednesday,
-  thursday,
-  friday,
-  saturday,
-  sunday,
-}
+enum Weekday { monday, tuesday, wednesday, thursday, friday, saturday, sunday }
 
 class AvailabilityBlock {
   final int id;

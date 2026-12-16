@@ -25,26 +25,25 @@ class StudyplanningService {
     final start = newSession.startDateTime;
     final end = newSession.endDateTime;
 
-    final sameDay = start.year == end.year && start.month == end.month && start.day == end.day;
+    final sameDay =
+        start.year == end.year &&
+        start.month == end.month &&
+        start.day == end.day;
 
     if (!sameDay) {
       return 'Study sessions must start and end on the same day.';
     }
 
-    final sessionStart = Duration(
-      hours: start.hour,
-      minutes: start.minute,
-    );
+    final sessionStart = Duration(hours: start.hour, minutes: start.minute);
 
-    final sessionEnd = Duration(
-      hours: end.hour,
-      minutes: end.minute,
-    );
+    final sessionEnd = Duration(hours: end.hour, minutes: end.minute);
 
     final sessionWeekday = Weekday.values[start.weekday - 1];
 
     final fitsAvailability = availabilityBlocks.any((block) {
-      return block.dayOfWeek == sessionWeekday && sessionStart >= block.startTime && sessionEnd <= block.endTime;
+      return block.dayOfWeek == sessionWeekday &&
+          sessionStart >= block.startTime &&
+          sessionEnd <= block.endTime;
     });
 
     if (!fitsAvailability) {
@@ -52,11 +51,9 @@ class StudyplanningService {
     }
 
     for (final existingSession in existingSessions) {
-      final overlaps = newSession.startDateTime.isBefore(
-        existingSession.endDateTime,
-      ) && existingSession.startDateTime.isBefore(
-        newSession.endDateTime,
-      );
+      final overlaps =
+          newSession.startDateTime.isBefore(existingSession.endDateTime) &&
+          existingSession.startDateTime.isBefore(newSession.endDateTime);
 
       if (overlaps) {
         return 'Session overlaps with another booked session.';
@@ -73,11 +70,15 @@ class StudyplanningService {
 
     for (final session in existingSessions) {
       if (session.assignment.id == assignment.id) {
-        bookedHours += session.endDateTime.difference(session.startDateTime).inMinutes / 60;
+        bookedHours +=
+            session.endDateTime.difference(session.startDateTime).inMinutes /
+            60;
       }
     }
 
-    final newSessionHours = newSession.endDateTime.difference(newSession.startDateTime).inMinutes / 60;
+    final newSessionHours =
+        newSession.endDateTime.difference(newSession.startDateTime).inMinutes /
+        60;
 
     bookedHours += newSessionHours;
 
@@ -88,4 +89,3 @@ class StudyplanningService {
     return null;
   }
 }
-    

@@ -1,17 +1,36 @@
-# assignment_tracker_app
+# Assignment Tracker
 
-A new Flutter project.
+An offline Flutter app for students to organize assignments and plan study time.
 
-## Getting Started
+## Current scope
 
-This project is a starting point for a Flutter application.
+- Manage assignment details and completion status.
+- Calculate assignment priority from deadline and estimated effort.
+- Maintain weekly study availability.
+- Check study capacity and plan sessions before assignment deadlines.
+- Local notifications and reminders are out of scope for now. They may be reconsidered if time remains after the core features are complete.
 
-A few resources to get you started if this is your first Flutter project:
+## App frame
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+The current UI follows the Milestone 3 low-fidelity wireframe direction: black text, white backgrounds, plain rectangular outlines, and no final color styling. It includes Assignment List, Assignment Details, Assignment Form, Subject Form, Weekly Availability, Availability Block Form, Study Planning, Study Session Form, and Study Plan screens. Filters are All, Pending, and Completed. Shared widgets live under `lib/widgets/shared/`.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Sample assignment, availability, and session entries are wireframe content. Save, edit, delete, status, availability, and booking operations are not connected yet; those will be implemented one feature at a time. Notifications and reminders are excluded from the current scope.
+
+## Project structure
+
+```text
+lib/
+├── app/       # App shell and top-level navigation
+├── model/     # Domain models
+├── screens/   # Screen-level UI
+├── service/   # Business rules and operations
+└── widgets/   # Shared UI components
+test/          # Service tests
+```
+
+## Run the app
+
+```sh
+flutter pub get
+flutter run
+```

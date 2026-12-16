@@ -5,11 +5,8 @@ class Subject {
   String name;
   final List<Assignment> assignments;
 
-  Subject({
-    required this.id,
-    required this.name,
-    List<Assignment>? assignments,
-  }) : assignments = assignments ?? [];
+  Subject({required this.id, required this.name, List<Assignment>? assignments})
+    : assignments = assignments ?? [];
 
   void addAssignment(Assignment assignment) {
     assignments.add(assignment);

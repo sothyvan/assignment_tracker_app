@@ -1,1 +1,1 @@
-enum AssignmentPriority {low, medium, high, notSet}
+enum AssignmentPriority { low, medium, high, notSet }

@@ -1,1 +1,1 @@
-enum AssignmentStatus {pending, completed}
+enum AssignmentStatus { pending, completed }
