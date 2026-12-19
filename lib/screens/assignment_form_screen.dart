@@ -150,6 +150,7 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
                   label: 'Deadline',
                   value: _deadline,
                   pickerMode: DateTimePickerMode.dateTime,
+                  useTimeWheel: true,
                   onChanged: (value) => setState(() => _deadline = value),
                   errorText: _submitted && _deadline == null
                       ? 'Choose a deadline.'
