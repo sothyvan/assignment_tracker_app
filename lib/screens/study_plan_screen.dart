@@ -8,7 +8,7 @@ class StudyPlanScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Study Plan')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
           const SizedBox(height: 8),
           const _StudyDay(
@@ -32,25 +32,32 @@ class _StudyDay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.only(bottom: 16),
     child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(date, style: const TextStyle(fontWeight: FontWeight.w700)),
+        Text(date, style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(border: Border.all(color: Colors.black)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                sessions[0],
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              Text(sessions[1]),
-            ],
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  sessions[0],
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Icon(Icons.schedule_outlined, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(sessions[1])),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ],

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../model/assignment.dart';
 import '../model/assignment_status.dart';
 import '../model/subject.dart';
+import '../service/subject_store.dart';
 import '../utils/date_formatters.dart';
 import '../widgets/shared/date_time_field.dart';
 import '../widgets/shared/form_action_bar.dart';
@@ -12,12 +13,14 @@ import 'subject_form_screen.dart';
 class AssignmentFormScreen extends StatefulWidget {
   const AssignmentFormScreen({
     super.key,
+    required this.subjectStore,
     this.item,
     this.isEditing = false,
     this.requiredForPlanning = false,
   });
 
   final Assignment? item;
+  final SubjectStore subjectStore;
   final bool isEditing;
   final bool requiredForPlanning;
 
@@ -30,11 +33,9 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
   late final TextEditingController _titleController;
   late final TextEditingController _effortController;
   late final TextEditingController _descriptionController;
-  String? _subjectName;
+  Subject? _subject;
   DateTime? _deadline;
   bool _submitted = false;
-
-  static const _subjects = ['History', 'Biology', 'Statistics', 'Literature'];
 
   @override
   void initState() {
@@ -49,7 +50,9 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
     _descriptionController = TextEditingController(
       text: item?.description ?? '',
     );
-    _subjectName = item?.subject.name;
+    if (item != null) {
+      _subject = widget.subjectStore.findByName(item.subject.name);
+    }
     _deadline = item?.deadline;
   }
 
@@ -64,15 +67,14 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
   void _save() {
     setState(() => _submitted = true);
     final valid = _formKey.currentState!.validate();
-    if (!valid || _deadline == null || _subjectName == null) return;
+    if (!valid || _deadline == null || _subject == null) return;
 
     final effortText = _effortController.text.trim();
     final effortMinutes = effortText.isEmpty ? null : int.parse(effortText);
-    final subjectId = _subjectId(_subjectName!);
     final assignment = Assignment(
       id: widget.item?.id ?? DateTime.now().microsecondsSinceEpoch,
       title: _titleController.text.trim(),
-      subject: Subject(id: subjectId, name: _subjectName!),
+      subject: _subject!,
       description: _descriptionController.text.trim().isEmpty
           ? null
           : _descriptionController.text.trim(),
@@ -83,13 +85,14 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
     Navigator.of(context).pop(assignment);
   }
 
-  int _subjectId(String name) => switch (name) {
-    'History' => 1,
-    'Biology' => 2,
-    'Statistics' => 3,
-    'Literature' => 4,
-    _ => name.hashCode.abs(),
-  };
+  Future<void> _addSubject() async {
+    final saved = await Navigator.of(context).push<Subject>(
+      MaterialPageRoute<Subject>(
+        builder: (_) => SubjectFormScreen(subjectStore: widget.subjectStore),
+      ),
+    );
+    if (saved != null && mounted) setState(() => _subject = saved);
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -100,7 +103,7 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
         children: [
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
               children: [
                 if (widget.requiredForPlanning)
                   const StatusMessageSection(
@@ -108,45 +111,38 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
                     message: 'Enter estimated effort to plan study time.',
                   ),
                 if (widget.requiredForPlanning) const SizedBox(height: 8),
-                const Text('Title'),
+                Text('Title', style: Theme.of(context).textTheme.titleSmall),
+                const SizedBox(height: 6),
                 TextFormField(
                   controller: _titleController,
                   validator: (value) => value == null || value.trim().isEmpty
                       ? 'Enter an assignment title.'
                       : null,
                 ),
-                const SizedBox(height: 7),
-                const Text('Subject'),
-                DropdownButtonFormField<String>(
-                  initialValue: _subjectName,
-                  decoration: const InputDecoration(),
+                const SizedBox(height: 16),
+                Text('Subject', style: Theme.of(context).textTheme.titleSmall),
+                const SizedBox(height: 6),
+                DropdownButtonFormField<Subject>(
+                  initialValue: _subject,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.book_outlined, size: 20),
+                  ),
                   items: [
-                    ..._subjects.map(
-                      (subject) => DropdownMenuItem(
-                        value: subject,
-                        child: Text(subject),
-                      ),
-                    ),
-                    if (_subjectName != null &&
-                        !_subjects.contains(_subjectName))
+                    for (final subject in widget.subjectStore.subjects)
                       DropdownMenuItem(
-                        value: _subjectName,
-                        child: Text(_subjectName!),
+                        value: subject,
+                        child: Text(subject.name),
                       ),
                   ],
-                  onChanged: (value) => setState(() => _subjectName = value),
-                  validator: (value) => value == null || value.isEmpty
-                      ? 'Enter a subject name.'
-                      : null,
+                  onChanged: (value) => setState(() => _subject = value),
+                  validator: (value) =>
+                      value == null ? 'Enter a subject name.' : null,
                 ),
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const SubjectFormScreen(),
-                      ),
-                    ),
+                    onPressed: _addSubject,
                     child: const Text('+ Add subject'),
                   ),
                 ),
@@ -162,12 +158,19 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
                       ? null
                       : formatDueDate(_deadline!),
                 ),
-                const SizedBox(height: 7),
-                const Text('Estimated effort (optional)'),
+                const SizedBox(height: 16),
+                Text(
+                  'Estimated effort (optional)',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 6),
                 TextFormField(
                   controller: _effortController,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(suffixText: 'min'),
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.schedule_outlined, size: 20),
+                    suffixText: 'min',
+                  ),
                   validator: (value) {
                     final text = value?.trim() ?? '';
                     if (text.isEmpty && widget.requiredForPlanning) {
@@ -181,8 +184,12 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
                     return null;
                   },
                 ),
-                const SizedBox(height: 7),
-                const Text('Description (optional)'),
+                const SizedBox(height: 16),
+                Text(
+                  'Description (optional)',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 6),
                 TextFormField(
                   controller: _descriptionController,
                   minLines: 1,
@@ -191,7 +198,7 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
               ],
             ),
           ),
-          const Divider(height: 1, color: Colors.black),
+          const Divider(height: 1),
           Padding(
             padding: const EdgeInsets.all(8),
             child: FormActionBar(

@@ -32,11 +32,13 @@ class _AvailabilityFormScreenState extends State<AvailabilityFormScreen> {
       children: [
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             children: [
-              const Text('Weekday'),
+              Text('Weekday', style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: 6),
               DropdownButtonFormField<String>(
                 initialValue: _weekday,
+                isExpanded: true,
                 decoration: const InputDecoration(),
                 items: const [
                   DropdownMenuItem(value: 'Monday', child: Text('Monday')),
@@ -53,7 +55,7 @@ class _AvailabilityFormScreenState extends State<AvailabilityFormScreen> {
                 onChanged: (value) =>
                     setState(() => _weekday = value ?? _weekday),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 16),
               Row(
                 children: [
                   Expanded(
@@ -87,7 +89,7 @@ class _AvailabilityFormScreenState extends State<AvailabilityFormScreen> {
             ],
           ),
         ),
-        const Divider(height: 1, color: Colors.black),
+        const Divider(height: 1),
         Padding(
           padding: const EdgeInsets.all(8),
           child: FormActionBar(

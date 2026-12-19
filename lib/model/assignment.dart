@@ -20,10 +20,20 @@ class Assignment {
     this.status = AssignmentStatus.pending,
   });
 
+  Assignment withStatus(AssignmentStatus newStatus) => Assignment(
+    id: id,
+    title: title,
+    subject: subject,
+    description: description,
+    deadline: deadline,
+    estimatedEffort: estimatedEffort,
+    status: newStatus,
+  );
+
   Map<String, Object?> toJson() => {
     'id': id,
     'title': title,
-    'subject': {'id': subject.id, 'name': subject.name},
+    'subject': subject.toJson(),
     'description': description,
     'deadline': deadline.toIso8601String(),
     'estimatedEffort': estimatedEffort,
@@ -35,10 +45,7 @@ class Assignment {
     return Assignment(
       id: json['id'] as int,
       title: json['title'] as String,
-      subject: Subject(
-        id: subjectJson['id'] as int,
-        name: subjectJson['name'] as String,
-      ),
+      subject: Subject.fromJson(subjectJson),
       description: json['description'] as String?,
       deadline: DateTime.parse(json['deadline'] as String),
       estimatedEffort: (json['estimatedEffort'] as num?)?.toDouble(),

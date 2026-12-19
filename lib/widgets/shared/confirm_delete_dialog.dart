@@ -20,33 +20,33 @@ class ConfirmDeleteDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Dialog(
-    backgroundColor: Colors.white,
-    surfaceTintColor: Colors.transparent,
-    elevation: 0,
-    insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-    shape: const RoundedRectangleBorder(
-      side: BorderSide(color: Colors.black, width: 2),
-      borderRadius: BorderRadius.zero,
-    ),
-    child: Padding(
-      padding: const EdgeInsets.all(16),
+    insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+          Text(title, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 14),
-          Text(itemLabel, style: const TextStyle(fontWeight: FontWeight.w700)),
+          Text(itemLabel, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 4),
           Text(message),
           const SizedBox(height: 18),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              OutlinedButton(onPressed: onCancel, child: const Text('Cancel')),
-              const SizedBox(width: 8),
-              FilledButton(onPressed: onConfirm, child: Text(confirmLabel)),
-            ],
+          Align(
+            alignment: Alignment.centerRight,
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton(
+                  onPressed: onCancel,
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(onPressed: onConfirm, child: Text(confirmLabel)),
+              ],
+            ),
           ),
         ],
       ),

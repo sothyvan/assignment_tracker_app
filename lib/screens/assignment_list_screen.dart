@@ -4,24 +4,39 @@ import '../model/assignment.dart';
 import '../model/assignment_priority.dart';
 import '../model/assignment_status.dart';
 import '../service/priority_service.dart';
+import '../service/subject_store.dart';
 import '../utils/date_formatters.dart';
+import '../widgets/shared/priority_badge.dart';
+import '../widgets/shared/status_badge.dart';
 import '../widgets/shared/wireframe_add_button.dart';
 import 'assignment_details_screen.dart';
 import 'assignment_form_screen.dart';
 
 enum AssignmentFilter { all, pending, completed }
 
+int _priorityRank(AssignmentPriority? priority) => switch (priority) {
+  AssignmentPriority.high => 0,
+  AssignmentPriority.medium => 1,
+  AssignmentPriority.low => 2,
+  AssignmentPriority.notSet => 3,
+  null => 4, // Completed assignments have no active priority.
+};
+
 class AssignmentListScreen extends StatefulWidget {
   const AssignmentListScreen({
     super.key,
     required this.assignments,
+    required this.subjectStore,
     required this.onAssignmentAdded,
     required this.onAssignmentUpdated,
+    required this.onAssignmentDeleted,
   });
 
   final List<Assignment> assignments;
+  final SubjectStore subjectStore;
   final Future<void> Function(Assignment assignment) onAssignmentAdded;
   final Future<void> Function(Assignment assignment) onAssignmentUpdated;
+  final Future<void> Function(int id) onAssignmentDeleted;
 
   @override
   State<AssignmentListScreen> createState() => _AssignmentListScreenState();
@@ -34,7 +49,7 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
   Future<void> _openAddForm() async {
     final assignment = await Navigator.of(context).push<Assignment>(
       MaterialPageRoute<Assignment>(
-        builder: (_) => const AssignmentFormScreen(),
+        builder: (_) => AssignmentFormScreen(subjectStore: widget.subjectStore),
       ),
     );
     if (assignment == null) return;
@@ -56,6 +71,18 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
           assignment.status == AssignmentStatus.completed,
       };
     }).toList();
+    final now = DateTime.now();
+    final priorities = {
+      for (final assignment in assignments)
+        assignment: _priorityService.calculatePriority(assignment, now: now),
+    };
+    assignments.sort((a, b) {
+      final byPriority = _priorityRank(priorities[a])
+          .compareTo(_priorityRank(priorities[b]));
+      if (byPriority != 0) return byPriority;
+      final byDeadline = a.deadline.compareTo(b.deadline);
+      return byDeadline != 0 ? byDeadline : a.id.compareTo(b.id);
+    });
 
     return Scaffold(
       appBar: AppBar(
@@ -63,30 +90,54 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
         actions: [WireframeAddButton(onPressed: _openAddForm)],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         children: [
-          const Text(
+          Text(
             'Saved assignments',
-            style: TextStyle(fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              for (final filter in AssignmentFilter.values)
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: _FilterButton(
-                      label: switch (filter) {
-                        AssignmentFilter.all => 'All',
-                        AssignmentFilter.pending => 'Pending',
-                        AssignmentFilter.completed => 'Completed',
-                      },
-                      selected: _filter == filter,
-                      onTap: () => setState(() => _filter = filter),
-                    ),
-                  ),
-                ),
+          SegmentedButton<AssignmentFilter>(
+            expandedInsets: EdgeInsets.zero,
+            showSelectedIcon: false,
+            selected: {_filter},
+            onSelectionChanged: (selection) =>
+                setState(() => _filter = selection.single),
+            style: ButtonStyle(
+              minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
+              padding: const WidgetStatePropertyAll(
+                EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+              ),
+              side: const WidgetStatePropertyAll(
+                BorderSide(color: Colors.black),
+              ),
+              shape: WidgetStatePropertyAll(
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              backgroundColor: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.selected)
+                    ? Colors.black
+                    : Colors.white,
+              ),
+              foregroundColor: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.selected)
+                    ? Colors.white
+                    : Colors.black,
+              ),
+              animationDuration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 150),
+            ),
+            segments: const [
+              ButtonSegment(value: AssignmentFilter.all, label: Text('All')),
+              ButtonSegment(
+                value: AssignmentFilter.pending,
+                label: Text('Pending'),
+              ),
+              ButtonSegment(
+                value: AssignmentFilter.completed,
+                label: Text('Completed'),
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -96,20 +147,20 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
             for (final assignment in assignments) ...[
               _AssignmentTile(
                 assignment: assignment,
-                priority: _priorityService.calculatePriority(assignment),
-                overdue: _priorityService.isOverdue(assignment),
-                onTap: () async {
-                  final updated = await Navigator.of(context).push<Assignment>(
-                    MaterialPageRoute<Assignment>(
-                      builder: (_) => AssignmentDetailsScreen(item: assignment),
+                priority: priorities[assignment],
+                overdue: _priorityService.isOverdue(assignment, now: now),
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => AssignmentDetailsScreen(
+                      subjectStore: widget.subjectStore,
+                      item: assignment,
+                      onUpdate: widget.onAssignmentUpdated,
+                      onDelete: widget.onAssignmentDeleted,
                     ),
-                  );
-                  if (updated != null) {
-                    await widget.onAssignmentUpdated(updated);
-                  }
-                },
+                  ),
+                ),
               ),
-              const SizedBox(height: 5),
+              const SizedBox(height: 10),
             ],
         ],
       ),
@@ -117,42 +168,26 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
   }
 }
 
-class _FilterButton extends StatelessWidget {
-  const _FilterButton({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    child: Container(
-      alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
-      decoration: BoxDecoration(
-        color: selected ? Colors.black : Colors.white,
-        border: Border.all(color: Colors.black),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(color: selected ? Colors.white : Colors.black),
-      ),
-    ),
-  );
-}
-
 class _EmptyResultsSection extends StatelessWidget {
   const _EmptyResultsSection();
 
   @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.symmetric(vertical: 24),
-    child: Center(child: Text('No assignments match this filter.')),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 12),
+    child: Column(
+      children: [
+        Icon(
+          Icons.assignment_outlined,
+          size: 36,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          'No assignments match this filter.',
+          textAlign: TextAlign.center,
+        ),
+      ],
+    ),
   );
 }
 
@@ -171,35 +206,75 @@ class _AssignmentTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = assignment.status == AssignmentStatus.completed
-        ? 'Completed'
-        : 'Pending · ${_priorityLabel(priority)}${overdue ? ' · Overdue' : ''}';
+    final isCompleted = assignment.status == AssignmentStatus.completed;
+    final theme = Theme.of(context);
 
     return Card(
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(9),
+          padding: const EdgeInsets.all(14),
           child: Row(
             children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      assignment.title,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
+                    Text(assignment.title, style: theme.textTheme.titleMedium),
                     const SizedBox(height: 12),
                     Text(
-                      '${assignment.subject.name} · Due ${formatDueDate(assignment.deadline, includeTime: false)}',
+                      assignment.subject.name,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.calendar_today_outlined,
+                          size: 16,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Due ${formatDueDate(assignment.deadline, includeTime: false)}',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 12),
-                    Text(status),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (isCompleted)
+                          const StatusBadge(
+                            label: 'Completed',
+                            tone: StatusTone.completed,
+                          )
+                        else ...[
+                          const StatusBadge(label: 'Pending'),
+                          PriorityBadge(priority: priority),
+                          if (overdue)
+                            const StatusBadge(
+                              label: 'Overdue',
+                              tone: StatusTone.overdue,
+                            ),
+                        ],
+                      ],
+                    ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right, size: 18),
+              const SizedBox(width: 8),
+              const Icon(Icons.chevron_right, size: 20),
             ],
           ),
         ),
@@ -207,10 +282,3 @@ class _AssignmentTile extends StatelessWidget {
     );
   }
 }
-
-String _priorityLabel(AssignmentPriority? priority) => switch (priority) {
-  AssignmentPriority.low => 'Low priority',
-  AssignmentPriority.medium => 'Medium priority',
-  AssignmentPriority.high => 'High priority',
-  AssignmentPriority.notSet || null => 'Not Set',
-};

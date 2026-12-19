@@ -9,8 +9,8 @@ class FormActionBar extends StatelessWidget {
   });
 
   final String saveLabel;
-  final VoidCallback onSave;
-  final VoidCallback onCancel;
+  final VoidCallback? onSave;
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) => Row(

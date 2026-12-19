@@ -23,14 +23,14 @@ class StudySessionFormScreen extends StatelessWidget {
       children: [
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             children: [
               Text(
                 assignmentTitle,
-                style: const TextStyle(fontWeight: FontWeight.w700),
+                style: Theme.of(context).textTheme.titleMedium,
               ),
               Text('$remainingEffortMinutes minutes left to book'),
-              const SizedBox(height: 8),
+              const SizedBox(height: 16),
               DateTimeField(
                 label: 'Date',
                 value: DateTime(2026, 12, 2),
@@ -38,7 +38,7 @@ class StudySessionFormScreen extends StatelessWidget {
                 onChanged: _ignoreDateChange,
                 displayValue: 'Wed, 2 Dec',
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 16),
               Row(
                 children: [
                   Expanded(
@@ -83,7 +83,7 @@ class StudySessionFormScreen extends StatelessWidget {
             ],
           ),
         ),
-        const Divider(height: 1, color: Colors.black),
+        const Divider(height: 1),
         Padding(
           padding: const EdgeInsets.all(8),
           child: FormActionBar(

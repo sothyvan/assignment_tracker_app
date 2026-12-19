@@ -12,9 +12,11 @@ An offline Flutter app for students to organize assignments and plan study time.
 
 ## App frame
 
-The current UI follows the Milestone 3 low-fidelity wireframe direction: black text, white backgrounds, plain rectangular outlines, and no final color styling. It includes Assignment List, Assignment Details, Assignment Form, Subject Form, Weekly Availability, Availability Block Form, Study Planning, Study Session Form, and Study Plan screens. Filters are All, Pending, and Completed. Shared widgets live under `lib/widgets/shared/`.
+The UI follows the Milestone 3 wireframe layouts with black text and primary controls, white backgrounds, softly rounded borders, and subtle status tints. It includes Assignment List, Assignment Details, Assignment Form, Subject Form, Weekly Availability, Availability Block Form, Study Planning, Study Session Form, and Study Plan screens. Filters are All, Pending, and Completed. Shared widgets live under `lib/widgets/shared/`.
 
-Assignments are stored locally using `shared_preferences`. The sample assignments are seeded on first launch, and new assignments persist across app restarts. Assignment form validation covers the required title, subject, and deadline. Status changes, deletion, availability persistence, and study-session booking are not connected yet. Notifications and reminders are excluded from the current scope.
+Assignments are stored locally using `shared_preferences`. The sample assignments are seeded on first launch. Adding, editing, marking completed, reopening as pending, and deleting an assignment all persist across app restarts. Assignment form validation covers the required title, subject, and deadline. Availability persistence and study-session booking are not connected yet. Notifications and reminders are excluded from the current scope.
+
+Use **+ Add subject** on the Assignment Form to save a custom subject locally. It is selected immediately and stays available even if you cancel or later delete the assignment.
 
 ## Project structure
 

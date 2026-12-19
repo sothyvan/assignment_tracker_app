@@ -10,58 +10,33 @@ class AppBottomNavigation extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onDestinationSelected;
 
-  static const _destinations = ['Assignments', 'Availability', 'Study Plan'];
-
   @override
   Widget build(BuildContext context) => Container(
-    decoration: const BoxDecoration(
-      color: Colors.white,
-      border: Border(top: BorderSide(color: Colors.black, width: 1)),
-    ),
-    child: SafeArea(
-      top: false,
-      child: SizedBox(
-        height: 48,
-        child: Row(
-          children: [
-            for (var index = 0; index < _destinations.length; index++)
-              Expanded(
-                child: _DestinationButton(
-                  label: _destinations[index],
-                  selected: index == currentIndex,
-                  onTap: () => onDestinationSelected(index),
-                ),
-              ),
-          ],
-        ),
+    decoration: BoxDecoration(
+      border: Border(
+        top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
       ),
     ),
-  );
-}
-
-class _DestinationButton extends StatelessWidget {
-  const _DestinationButton({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Text(label, style: const TextStyle(color: Colors.black, fontSize: 12)),
-        Container(
-          margin: const EdgeInsets.only(top: 2),
-          width: 42,
-          height: 1,
-          color: selected ? Colors.black : Colors.transparent,
+    padding: const EdgeInsets.only(top: 1),
+    child: NavigationBar(
+      selectedIndex: currentIndex,
+      onDestinationSelected: onDestinationSelected,
+      animationDuration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      destinations: const [
+        NavigationDestination(
+          icon: Icon(Icons.assignment_outlined),
+          label: 'Assignments',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.calendar_month_outlined),
+          label: 'Availability',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.menu_book_outlined),
+          label: 'Study Plan',
         ),
       ],
     ),

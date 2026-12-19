@@ -74,13 +74,20 @@ class DateTimeField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label),
+        Text(label, style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 6),
         InkWell(
+          borderRadius: BorderRadius.circular(8),
           onTap: () => _pick(context),
           child: InputDecorator(
-            decoration: const InputDecoration(
-              suffixIcon: Icon(Icons.arrow_drop_down),
-            ).copyWith(errorText: errorText),
+            decoration: InputDecoration(
+              suffixIcon: Icon(
+                pickerMode == DateTimePickerMode.time
+                    ? Icons.schedule_outlined
+                    : Icons.calendar_today_outlined,
+              ),
+              errorText: errorText,
+            ),
             child: Text(text.isEmpty ? 'Select $label' : text),
           ),
         ),

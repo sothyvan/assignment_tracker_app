@@ -10,7 +10,7 @@ class WireframeAddButton extends StatelessWidget {
     padding: const EdgeInsets.only(top: 7, bottom: 7, right: 8),
     child: OutlinedButton.icon(
       onPressed: onPressed,
-      icon: const Icon(Icons.add),
+      icon: const Icon(Icons.add, size: 18),
       label: const Text('Add'),
     ),
   );

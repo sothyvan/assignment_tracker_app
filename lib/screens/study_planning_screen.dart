@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app/app_colors.dart';
 import 'study_session_form_screen.dart';
 
 class StudyPlanningScreen extends StatelessWidget {
@@ -25,32 +26,49 @@ class StudyPlanningScreen extends StatelessWidget {
         children: [
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
               children: [
                 Text(
                   assignmentTitle,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
                 Text(dueDate),
-                const Divider(color: Colors.black),
+                const Divider(),
                 _measure('Remaining study time', '$effortMinutes min'),
                 _measure('Free before the deadline', '$freeMinutes min'),
                 const SizedBox(height: 7),
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    border: Border.all(color: Colors.black),
+                    color: enoughTime
+                        ? AppColors.completedTint
+                        : AppColors.overdueTint,
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Text(
-                    enoughTime
-                        ? 'Your remaining study time fits. You have ${freeMinutes - effortMinutes} extra minutes available.'
-                        : 'You are ${effortMinutes - freeMinutes} minutes short. You can still book time that fits.',
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        enoughTime
+                            ? Icons.check_circle_outline
+                            : Icons.warning_amber_outlined,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          enoughTime
+                              ? 'Your remaining study time fits. You have ${freeMinutes - effortMinutes} extra minutes available.'
+                              : 'You are ${effortMinutes - freeMinutes} minutes short. You can still book time that fits.',
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
-          const Divider(height: 1, color: Colors.black),
+          const Divider(height: 1),
           Padding(
             padding: const EdgeInsets.all(8),
             child: SizedBox(

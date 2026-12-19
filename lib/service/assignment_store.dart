@@ -13,6 +13,7 @@ class AssignmentStore {
   static const _storageKey = 'assignment_tracker.assignments.v1';
   final SharedPreferencesAsync _preferences;
   List<Assignment> _assignments = [];
+  Future<void> _pendingWrite = Future<void>.value();
 
   List<Assignment> get assignments => List.unmodifiable(_assignments);
 
@@ -31,19 +32,27 @@ class AssignmentStore {
         .toList();
   }
 
-  Future<void> add(Assignment assignment) async {
-    final updated = [..._assignments, assignment];
-    await _persist(updated);
-    _assignments = updated;
-  }
+  Future<void> add(Assignment assignment) =>
+      _write((current) => [...current, assignment]);
 
-  Future<void> update(Assignment assignment) async {
-    final updated = [
-      for (final current in _assignments)
-        if (current.id == assignment.id) assignment else current,
-    ];
-    await _persist(updated);
-    _assignments = updated;
+  Future<void> update(Assignment assignment) => _write((current) {
+    final index = current.indexWhere((item) => item.id == assignment.id);
+    if (index == -1) throw StateError('Assignment no longer exists.');
+    return [...current]..[index] = assignment;
+  });
+
+  Future<void> delete(int id) =>
+      _write((current) => current.where((item) => item.id != id).toList());
+
+  Future<void> _write(List<Assignment> Function(List<Assignment>) change) {
+    final write = _pendingWrite.then((_) async {
+      final updated = change(_assignments);
+      await _persist(updated);
+      _assignments = updated;
+    });
+    // Report this write's error to its caller while allowing later writes to run.
+    _pendingWrite = write.catchError((Object _) {});
+    return write;
   }
 
   Future<void> _persist(List<Assignment> assignments) async {
