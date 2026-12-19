@@ -5,6 +5,7 @@ import '../screens/assignment_list_screen.dart';
 import '../screens/availability_screen.dart';
 import '../screens/study_plan_screen.dart';
 import '../service/assignment_store.dart';
+import '../service/availability_store.dart';
 import '../service/subject_store.dart';
 import '../widgets/shared/app_bottom_navigation.dart';
 
@@ -18,6 +19,7 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   final _assignmentStore = AssignmentStore();
   final _subjectStore = SubjectStore();
+  final _availabilityStore = AvailabilityStore();
   int _selectedIndex = 0;
   bool _isLoading = true;
   String? _loadError;
@@ -26,15 +28,16 @@ class _AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
-    _loadAssignments();
+    _loadData();
   }
 
-  Future<void> _loadAssignments() async {
+  Future<void> _loadData() async {
     try {
       await _assignmentStore.load();
       await _subjectStore.load(
         _assignmentStore.assignments.map((a) => a.subject),
       );
+      await _availabilityStore.load();
       if (!mounted) return;
       setState(() {
         _assignments = _assignmentStore.assignments;
@@ -74,7 +77,7 @@ class _AppShellState extends State<AppShell> {
         onAssignmentUpdated: _updateAssignment,
         onAssignmentDeleted: _deleteAssignment,
       ),
-      const AvailabilityScreen(),
+      AvailabilityScreen(store: _availabilityStore),
       const StudyPlanScreen(),
     ];
 
@@ -88,7 +91,7 @@ class _AppShellState extends State<AppShell> {
             ? Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
-                  child: Text('Could not load assignments: $_loadError'),
+                  child: Text('Could not load saved data: $_loadError'),
                 ),
               )
             : IndexedStack(

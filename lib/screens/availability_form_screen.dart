@@ -1,33 +1,85 @@
 import 'package:flutter/material.dart';
 
+import '../model/availability_block.dart';
 import '../widgets/shared/date_time_field.dart';
 import '../widgets/shared/form_action_bar.dart';
 import '../widgets/shared/status_message_section.dart';
 
 class AvailabilityFormScreen extends StatefulWidget {
-  const AvailabilityFormScreen({super.key, this.isEditing = false});
+  const AvailabilityFormScreen({super.key, this.block, required this.onSave});
 
-  final bool isEditing;
+  final AvailabilityBlock? block;
+  final Future<void> Function(Weekday day, Duration start, Duration end) onSave;
 
   @override
   State<AvailabilityFormScreen> createState() => _AvailabilityFormScreenState();
 }
 
 class _AvailabilityFormScreenState extends State<AvailabilityFormScreen> {
-  String _weekday = 'Wednesday';
-  DateTime? _start = DateTime(2026, 12, 2, 16);
-  DateTime? _end = DateTime(2026, 12, 2, 18);
-  bool _showError = false;
+  late Weekday _day;
+  DateTime? _start;
+  DateTime? _end;
+  String? _error;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final block = widget.block;
+    _day = block?.dayOfWeek ?? Weekday.values[DateTime.now().weekday - 1];
+    if (block != null) {
+      _start = _pickerTime(block.startTime);
+      _end = _pickerTime(block.endTime);
+    }
+  }
+
+  // DateTimeField needs a date; the weekly schedule only stores the clock time.
+  DateTime _pickerTime(Duration time) =>
+      DateTime(2000, 1, 1, time.inHours, time.inMinutes.remainder(60));
+
+  Duration _clockTime(DateTime value) =>
+      Duration(hours: value.hour, minutes: value.minute);
+
+  void _change(VoidCallback change) => setState(() {
+    change();
+    _error = null;
+  });
+
+  Future<void> _save() async {
+    if (_saving) return;
+    final start = _start;
+    final end = _end;
+    if (start == null || end == null) {
+      setState(() => _error = 'Choose a start time and an end time.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.onSave(_day, _clockTime(start), _clockTime(end));
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.of(context).pop();
+      }
+    } on FormatException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not save the block. Please try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(
-        widget.isEditing
-            ? 'Availability Block Form'
-            : 'Availability Block Form',
-      ),
-    ),
+    appBar: AppBar(title: const Text('Availability Block Form')),
     body: Column(
       children: [
         Expanded(
@@ -36,54 +88,49 @@ class _AvailabilityFormScreenState extends State<AvailabilityFormScreen> {
             children: [
               Text('Weekday', style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(height: 6),
-              DropdownButtonFormField<String>(
-                initialValue: _weekday,
+              DropdownButtonFormField<Weekday>(
+                initialValue: _day,
                 isExpanded: true,
-                decoration: const InputDecoration(),
-                items: const [
-                  DropdownMenuItem(value: 'Monday', child: Text('Monday')),
-                  DropdownMenuItem(value: 'Tuesday', child: Text('Tuesday')),
-                  DropdownMenuItem(
-                    value: 'Wednesday',
-                    child: Text('Wednesday'),
-                  ),
-                  DropdownMenuItem(value: 'Thursday', child: Text('Thursday')),
-                  DropdownMenuItem(value: 'Friday', child: Text('Friday')),
-                  DropdownMenuItem(value: 'Saturday', child: Text('Saturday')),
-                  DropdownMenuItem(value: 'Sunday', child: Text('Sunday')),
+                items: [
+                  for (final day in Weekday.values)
+                    DropdownMenuItem(value: day, child: Text(day.label)),
                 ],
-                onChanged: (value) =>
-                    setState(() => _weekday = value ?? _weekday),
+                onChanged: _saving
+                    ? null
+                    : (day) {
+                        if (day != null) _change(() => _day = day);
+                      },
               ),
               const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: DateTimeField(
-                      label: 'Start time',
-                      value: _start,
-                      pickerMode: DateTimePickerMode.time,
-                      onChanged: (value) => setState(() => _start = value),
-                      displayValue: '4:00 PM',
+              AbsorbPointer(
+                absorbing: _saving,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: DateTimeField(
+                        label: 'Start time',
+                        value: _start,
+                        pickerMode: DateTimePickerMode.time,
+                        onChanged: (value) => _change(() => _start = value),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: DateTimeField(
-                      label: 'End time',
-                      value: _end,
-                      pickerMode: DateTimePickerMode.time,
-                      onChanged: (value) => setState(() => _end = value),
-                      displayValue: '6:00 PM',
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: DateTimeField(
+                        label: 'End time',
+                        value: _end,
+                        pickerMode: DateTimePickerMode.time,
+                        onChanged: (value) => _change(() => _end = value),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              if (_showError) ...[
+              if (_error != null) ...[
                 const SizedBox(height: 8),
                 StatusMessageSection(
-                  title: 'This block overlaps an existing block.',
-                  message: '$_weekday, 4:00-6:00 PM is available.',
+                  title: _error!,
+                  message: 'Choose a valid time range for ${_day.label}.',
                 ),
               ],
             ],
@@ -94,8 +141,8 @@ class _AvailabilityFormScreenState extends State<AvailabilityFormScreen> {
           padding: const EdgeInsets.all(8),
           child: FormActionBar(
             saveLabel: 'Save block',
-            onSave: () => setState(() => _showError = true),
-            onCancel: () => Navigator.of(context).pop(),
+            onSave: _saving ? null : _save,
+            onCancel: _saving ? null : () => Navigator.of(context).pop(),
           ),
         ),
       ],
