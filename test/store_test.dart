@@ -19,6 +19,35 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
   });
 
+  test(
+    'subject deletion tracks saved assignments and survives reload',
+    () async {
+      final store = AssignmentStore();
+      final subjects = SubjectStore();
+      await subjects.load(store.assignmentSubjects);
+      final geography = await subjects.add('Geography');
+      final assignment = Assignment(
+        id: 42,
+        title: 'Survey',
+        subject: Subject(id: 1, name: ' geography '),
+        deadline: DateTime(2030),
+      );
+      await store.add(assignment);
+      await expectLater(subjects.delete(geography), throwsFormatException);
+      await store.update(assignment.withStatus(AssignmentStatus.completed));
+      await expectLater(subjects.delete(geography), throwsFormatException);
+      await store.delete(assignment.id);
+      await subjects.delete(geography);
+      await subjects.delete(subjects.findByName('Literature')!);
+      final restored = SubjectStore();
+      await restored.load(store.assignmentSubjects);
+      expect(restored.findByName('Geography'), isNull);
+      expect(restored.findByName('Literature'), isNull);
+      expect(restored.findByName('History'), isNotNull);
+      expect((await restored.add('Geography')).name, 'Geography');
+    },
+  );
+
   test('older assignments load without sessions and subjects survive assignment deletion', () async {
     final legacy = Assignment(
       id: 42,

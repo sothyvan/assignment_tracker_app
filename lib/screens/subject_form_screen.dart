@@ -71,14 +71,10 @@ class _SubjectFormScreenState extends State<SubjectFormScreen> {
             ),
           ),
         ),
-        const Divider(height: 1),
-        Padding(
-          padding: const EdgeInsets.all(8),
-          child: FormActionBar(
-            saveLabel: 'Save subject',
-            onSave: _saving ? null : _save,
-            onCancel: _saving ? null : () => Navigator.of(context).pop(),
-          ),
+        FormActionBar(
+          saveLabel: 'Save subject',
+          onSave: _saving ? null : _save,
+          onCancel: _saving ? null : () => Navigator.of(context).pop(),
         ),
       ],
     ),

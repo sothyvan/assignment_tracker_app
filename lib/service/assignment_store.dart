@@ -8,6 +8,7 @@ import '../model/availability_block.dart';
 import '../model/study_session.dart';
 import '../model/subject.dart';
 import 'study_planning_service.dart';
+import 'write_queue.dart';
 
 class AssignmentStore {
   AssignmentStore({SharedPreferencesAsync? preferences})
@@ -17,16 +18,22 @@ class AssignmentStore {
   final SharedPreferencesAsync _preferences;
   List<Assignment> _assignments = [];
   List<StudySession> _sessions = [];
-  Future<void> _pendingWrite = Future<void>.value();
+  final _writes = WriteQueue();
 
   List<Assignment> get assignments => List.unmodifiable(_assignments);
   List<StudySession> get sessions => List.unmodifiable(_sessions);
 
+  // Each iteration sees the latest saved assignments, including edits and deletions.
+  Iterable<Subject> get assignmentSubjects sync* {
+    for (final assignment in _assignments) {
+      yield assignment.subject;
+    }
+  }
+
   Future<void> load() async {
     final stored = await _preferences.getString(_storageKey);
     if (stored == null) {
-      final samples = _sampleAssignments();
-      await _persist(samples, []);
+      await _persist(_sampleAssignments(), []);
       return;
     }
 
@@ -46,9 +53,9 @@ class AssignmentStore {
   }
 
   Future<void> add(Assignment assignment) =>
-      _write(() => _persist([..._assignments, assignment], _sessions));
+      _writes.enqueue(() => _persist([..._assignments, assignment], _sessions));
 
-  Future<void> update(Assignment assignment) => _write(() {
+  Future<void> update(Assignment assignment) => _writes.enqueue(() {
     final index = _assignments.indexWhere((item) => item.id == assignment.id);
     if (index == -1) throw StateError('Assignment no longer exists.');
     final updated = [..._assignments]..[index] = assignment;
@@ -61,7 +68,7 @@ class AssignmentStore {
     ]);
   });
 
-  Future<void> delete(int id) => _write(
+  Future<void> delete(int id) => _writes.enqueue(
     () => _persist(
       _assignments.where((item) => item.id != id).toList(),
       _sessions.where((session) => session.assignment.id != id).toList(),
@@ -71,7 +78,7 @@ class AssignmentStore {
   Future<void> bookSession(
     StudySession session,
     List<AvailabilityBlock> blocks,
-  ) => _write(() {
+  ) => _writes.enqueue(() {
     final booking = _validateSession(session, blocks, _sessions);
     return _persist(_assignments, [..._sessions, booking]);
   });
@@ -79,12 +86,8 @@ class AssignmentStore {
   Future<void> updateSession(
     StudySession session,
     List<AvailabilityBlock> blocks,
-  ) => _write(() {
-    final index = _sessions.indexWhere(
-      (saved) =>
-          saved.id == session.id &&
-          saved.assignment.id == session.assignment.id,
-    );
+  ) => _writes.enqueue(() {
+    final index = _sessions.indexWhere(session.hasSameIdAs);
     if (index == -1) throw StateError('Study session no longer exists.');
 
     final others = [..._sessions]..removeAt(index);
@@ -93,16 +96,10 @@ class AssignmentStore {
     return _persist(_assignments, sessions);
   });
 
-  Future<void> deleteSession(StudySession session) => _write(
+  Future<void> deleteSession(StudySession session) => _writes.enqueue(
     () => _persist(
       _assignments,
-      _sessions
-          .where(
-            (saved) =>
-                saved.id != session.id ||
-                saved.assignment.id != session.assignment.id,
-          )
-          .toList(),
+      _sessions.where((saved) => !session.hasSameIdAs(saved)).toList(),
     ),
   );
 
@@ -122,13 +119,6 @@ class AssignmentStore {
     );
     if (error != null) throw FormatException(error);
     return booking;
-  }
-
-  Future<void> _write(Future<void> Function() change) {
-    final write = _pendingWrite.then((_) => change());
-    // Report this write's error to its caller while allowing later writes to run.
-    _pendingWrite = write.catchError((Object _) {});
-    return write;
   }
 
   Future<void> _persist(

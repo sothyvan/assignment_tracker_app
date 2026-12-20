@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../model/assignment.dart';
-import '../model/study_session.dart';
 import '../screens/assignment_list_screen.dart';
 import '../screens/availability_screen.dart';
 import '../screens/study_plan_screen.dart';
@@ -25,7 +24,6 @@ class _AppShellState extends State<AppShell> {
   int _selectedIndex = 0;
   bool _isLoading = true;
   String? _loadError;
-  List<Assignment> _assignments = [];
 
   @override
   void initState() {
@@ -36,15 +34,10 @@ class _AppShellState extends State<AppShell> {
   Future<void> _loadData() async {
     try {
       await _assignmentStore.load();
-      await _subjectStore.load(
-        _assignmentStore.assignments.map((a) => a.subject),
-      );
+      await _subjectStore.load(_assignmentStore.assignmentSubjects);
       await _availabilityStore.load();
       if (!mounted) return;
-      setState(() {
-        _assignments = _assignmentStore.assignments;
-        _isLoading = false;
-      });
+      setState(() => _isLoading = false);
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -54,27 +47,12 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
-  Future<void> _addAssignment(Assignment assignment) async {
-    await _assignmentStore.add(assignment);
-    if (mounted) setState(() => _assignments = _assignmentStore.assignments);
+  Future<void> _refreshAfter(Future<void> write) async {
+    await write;
+    _refresh();
   }
 
-  Future<void> _updateAssignment(Assignment assignment) async {
-    await _assignmentStore.update(assignment);
-    if (mounted) setState(() => _assignments = _assignmentStore.assignments);
-  }
-
-  Future<void> _deleteAssignment(int id) async {
-    await _assignmentStore.delete(id);
-    if (mounted) setState(() => _assignments = _assignmentStore.assignments);
-  }
-
-  Future<void> _bookSession(StudySession session) async {
-    await _assignmentStore.bookSession(session, _availabilityStore.blocks);
-    _refreshStudyPlan();
-  }
-
-  void _refreshStudyPlan() {
+  void _refresh() {
     if (mounted) setState(() {});
   }
 
@@ -85,7 +63,9 @@ class _AppShellState extends State<AppShell> {
           assignment: assignment,
           blocks: _availabilityStore.blocks,
           sessions: _assignmentStore.sessions,
-          onBook: _bookSession,
+          onBook: (session) => _refreshAfter(
+            _assignmentStore.bookSession(session, _availabilityStore.blocks),
+          ),
           onBooked: () {
             setState(() => _selectedIndex = 2);
             Navigator.of(context).popUntil((route) => route.isFirst);
@@ -98,67 +78,71 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
+  StudyPlanScreen _studyPlan({int? assignmentId}) => StudyPlanScreen(
+    store: _assignmentStore,
+    availabilityStore: _availabilityStore,
+    onChanged: _refresh,
+    assignmentId: assignmentId,
+  );
+
   void _viewSessions(Assignment assignment) {
     Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => StudyPlanScreen(
-          store: _assignmentStore,
-          availabilityStore: _availabilityStore,
-          onChanged: _refreshStudyPlan,
-          assignmentId: assignment.id,
-        ),
+        builder: (_) => _studyPlan(assignmentId: assignment.id),
       ),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
+    if (_isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(color: Colors.black),
+      );
+    }
+    if (_loadError != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text('Could not load saved data: $_loadError'),
+        ),
+      );
+    }
+    final pages = [
+      AssignmentListScreen(
+        subjectStore: _subjectStore,
+        assignments: _assignmentStore.assignments,
+        onAssignmentAdded: (item) => _refreshAfter(_assignmentStore.add(item)),
+        onAssignmentUpdated: (item) =>
+            _refreshAfter(_assignmentStore.update(item)),
+        onAssignmentDeleted: (id) => _refreshAfter(_assignmentStore.delete(id)),
+        onPlan: _openPlanning,
+        onViewSessions: _viewSessions,
+      ),
+      AvailabilityScreen(store: _availabilityStore),
+      _studyPlan(),
+    ];
+
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
+    return IndexedStack(
+      index: _selectedIndex,
+      children: [
+        for (var index = 0; index < pages.length; index++)
+          AnimatedOpacity(
+            duration: duration,
+            curve: Curves.easeOut,
+            opacity: index == _selectedIndex ? 1 : 0,
+            child: pages[index],
+          ),
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      AssignmentListScreen(
-        subjectStore: _subjectStore,
-        assignments: _assignments,
-        onAssignmentAdded: _addAssignment,
-        onAssignmentUpdated: _updateAssignment,
-        onAssignmentDeleted: _deleteAssignment,
-        onPlan: _openPlanning,
-        onViewSessions: _viewSessions,
-      ),
-      AvailabilityScreen(store: _availabilityStore),
-      StudyPlanScreen(
-        store: _assignmentStore,
-        availabilityStore: _availabilityStore,
-        onChanged: _refreshStudyPlan,
-      ),
-    ];
-
     return Scaffold(
-      body: SafeArea(
-        child: _isLoading
-            ? const Center(
-                child: CircularProgressIndicator(color: Colors.black),
-              )
-            : _loadError != null
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text('Could not load saved data: $_loadError'),
-                ),
-              )
-            : IndexedStack(
-                index: _selectedIndex,
-                children: [
-                  for (var index = 0; index < pages.length; index++)
-                    AnimatedOpacity(
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 180),
-                      curve: Curves.easeOut,
-                      opacity: index == _selectedIndex ? 1 : 0,
-                      child: pages[index],
-                    ),
-                ],
-              ),
-      ),
+      body: SafeArea(child: _buildBody(context)),
       bottomNavigationBar: AppBottomNavigation(
         currentIndex: _selectedIndex,
         onDestinationSelected: (index) =>

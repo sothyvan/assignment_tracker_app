@@ -15,6 +15,10 @@ class StudySession {
 
   int get durationMinutes => endDateTime.difference(startDateTime).inMinutes;
 
+  // A session ID is scoped to its parent assignment.
+  bool hasSameIdAs(StudySession other) =>
+      id == other.id && assignment.id == other.assignment.id;
+
   // Sessions are stored inside their assignment, so the link is implicit.
   Map<String, Object> toJson() => {
     'id': id,

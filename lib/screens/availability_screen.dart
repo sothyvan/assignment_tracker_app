@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../model/availability_block.dart';
 import '../service/availability_store.dart';
 import '../widgets/shared/confirm_delete_dialog.dart';
+import '../widgets/shared/schedule_card.dart';
 import '../widgets/shared/wireframe_add_button.dart';
 import 'availability_form_screen.dart';
 
@@ -36,16 +37,11 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
   }
 
   Future<void> _delete(AvailabilityBlock block) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => ConfirmDeleteDialog(
-        title: 'Delete Availability Block',
-        itemLabel: '${block.dayOfWeek.label}, ${_timeRange(context, block)}',
-        message: 'This block will be removed from your weekly availability.',
-        confirmLabel: 'Delete',
-        onConfirm: () => Navigator.pop(dialogContext, true),
-        onCancel: () => Navigator.pop(dialogContext, false),
-      ),
+    final confirmed = await ConfirmDeleteDialog.show(
+      context,
+      title: 'Delete Availability Block',
+      itemLabel: '${block.dayOfWeek.label}, ${_timeRange(context, block)}',
+      message: 'This block will be removed from your weekly availability.',
     );
     if (confirmed != true || !mounted) return;
     try {
@@ -113,53 +109,15 @@ class _AvailabilityDay extends StatelessWidget {
           const Text('No availability blocks')
         else
           for (final block in blocks)
-            Card(
-              margin: const EdgeInsets.only(bottom: 6),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.schedule_outlined, size: 18),
-                        const SizedBox(width: 8),
-                        Expanded(child: Text(_timeRange(context, block))),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        children: [
-                          OutlinedButton(
-                            style: _availabilityActionStyle,
-                            onPressed: () => onEdit(block),
-                            child: const Text('Edit'),
-                          ),
-                          OutlinedButton(
-                            style: _availabilityActionStyle,
-                            onPressed: () => onDelete(block),
-                            child: const Text('Delete'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            ScheduleCard(
+              timeRange: _timeRange(context, block),
+              onEdit: () => onEdit(block),
+              onDelete: () => onDelete(block),
             ),
       ],
     ),
   );
 }
-
-const _availabilityActionStyle = ButtonStyle(
-  minimumSize: WidgetStatePropertyAll(Size(76, 44)),
-  padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)),
-);
 
 String _timeRange(BuildContext context, AvailabilityBlock block) {
   String format(Duration time) => TimeOfDay(

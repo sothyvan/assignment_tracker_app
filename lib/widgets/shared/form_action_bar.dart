@@ -13,14 +13,26 @@ class FormActionBar extends StatelessWidget {
   final VoidCallback? onCancel;
 
   @override
-  Widget build(BuildContext context) => Row(
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
     children: [
-      Expanded(
-        child: OutlinedButton(onPressed: onCancel, child: const Text('Cancel')),
-      ),
-      const SizedBox(width: 12),
-      Expanded(
-        child: FilledButton(onPressed: onSave, child: Text(saveLabel)),
+      const Divider(height: 1),
+      Padding(
+        padding: const EdgeInsets.all(8),
+        child: Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: onCancel,
+                child: const Text('Cancel'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FilledButton(onPressed: onSave, child: Text(saveLabel)),
+            ),
+          ],
+        ),
       ),
     ],
   );

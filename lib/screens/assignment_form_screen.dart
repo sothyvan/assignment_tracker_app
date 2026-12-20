@@ -5,6 +5,7 @@ import '../model/assignment_status.dart';
 import '../model/subject.dart';
 import '../service/subject_store.dart';
 import '../utils/date_formatters.dart';
+import '../widgets/shared/confirm_delete_dialog.dart';
 import '../widgets/shared/date_time_field.dart';
 import '../widgets/shared/duration_field.dart';
 import '../widgets/shared/form_action_bar.dart';
@@ -16,13 +17,11 @@ class AssignmentFormScreen extends StatefulWidget {
     super.key,
     required this.subjectStore,
     this.item,
-    this.isEditing = false,
     this.requiredForPlanning = false,
   });
 
   final Assignment? item;
   final SubjectStore subjectStore;
-  final bool isEditing;
   final bool requiredForPlanning;
 
   @override
@@ -37,13 +36,17 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
   DateTime? _deadline;
   Duration? _effort;
   bool _submitted = false;
+  bool _deletingSubject = false;
+
+  bool get _missingRequiredEffort =>
+      widget.requiredForPlanning && _effort == null;
 
   @override
   void initState() {
     super.initState();
     final item = widget.item;
     _titleController = TextEditingController(text: item?.title ?? '');
-    final effortMinutes = ((item?.estimatedEffort ?? 0) * 60).round();
+    final effortMinutes = item?.estimatedMinutes ?? 0;
     if (effortMinutes > 0) _effort = Duration(minutes: effortMinutes);
     _descriptionController = TextEditingController(
       text: item?.description ?? '',
@@ -65,18 +68,19 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
     setState(() => _submitted = true);
     final valid = _formKey.currentState!.validate();
     if (!valid || _deadline == null || _subject == null) return;
-    if (widget.requiredForPlanning && _effort == null) return;
+    if (_missingRequiredEffort) return;
 
+    final description = _descriptionController.text.trim();
     final effortMinutes = _effort?.inMinutes;
     final assignment = Assignment(
       id: widget.item?.id ?? DateTime.now().microsecondsSinceEpoch,
       title: _titleController.text.trim(),
       subject: _subject!,
-      description: _descriptionController.text.trim().isEmpty
-          ? null
-          : _descriptionController.text.trim(),
+      description: description.isEmpty ? null : description,
       deadline: _deadline!,
-      estimatedEffort: effortMinutes == null ? null : effortMinutes / 60,
+      estimatedEffort: effortMinutes == null
+          ? null
+          : effortMinutes / Duration.minutesPerHour,
       status: widget.item?.status ?? AssignmentStatus.pending,
     );
     Navigator.of(context).pop(assignment);
@@ -91,6 +95,46 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
     if (saved != null && mounted) setState(() => _subject = saved);
   }
 
+  Future<void> _deleteSubject() async {
+    final subject = _subject;
+    if (subject == null || _deletingSubject) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final error = widget.subjectStore.validateDelete(subject);
+    if (error != null) {
+      messenger.showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+
+    final confirmed = await ConfirmDeleteDialog.show(
+      context,
+      title: 'Delete Subject',
+      itemLabel: subject.name,
+      message: 'This subject will be removed from your saved subjects.',
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _deletingSubject = true);
+    try {
+      await widget.subjectStore.delete(subject);
+      if (!mounted) return;
+      setState(() => _subject = null);
+      messenger.showSnackBar(const SnackBar(content: Text('Subject deleted.')));
+    } on FormatException catch (error) {
+      if (mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } catch (_) {
+      if (mounted) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Could not delete the subject. Please try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _deletingSubject = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Assignment Form')),
@@ -102,12 +146,13 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
               children: [
-                if (widget.requiredForPlanning)
+                if (widget.requiredForPlanning) ...[
                   const StatusMessageSection(
                     title: 'Estimated effort needed for planning',
                     message: 'Enter estimated effort to plan study time.',
                   ),
-                if (widget.requiredForPlanning) const SizedBox(height: 8),
+                  const SizedBox(height: 8),
+                ],
                 Text('Title', style: Theme.of(context).textTheme.titleSmall),
                 const SizedBox(height: 6),
                 TextFormField(
@@ -132,16 +177,26 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
                         child: Text(subject.name),
                       ),
                   ],
-                  onChanged: (value) => setState(() => _subject = value),
+                  onChanged: _deletingSubject
+                      ? null
+                      : (value) => setState(() => _subject = value),
                   validator: (value) =>
                       value == null ? 'Enter a subject name.' : null,
                 ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: _addSubject,
-                    child: const Text('+ Add subject'),
-                  ),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  children: [
+                    TextButton(
+                      onPressed: _subject == null || _deletingSubject
+                          ? null
+                          : _deleteSubject,
+                      child: const Text('Delete subject'),
+                    ),
+                    TextButton(
+                      onPressed: _deletingSubject ? null : _addSubject,
+                      child: const Text('+ Add subject'),
+                    ),
+                  ],
                 ),
                 DateTimeField(
                   label: 'Deadline',
@@ -168,10 +223,7 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
                   value: _effort,
                   onChanged: (value) => setState(() => _effort = value),
                   allowClear: !widget.requiredForPlanning,
-                  errorText:
-                      _submitted &&
-                          widget.requiredForPlanning &&
-                          _effort == null
+                  errorText: _submitted && _missingRequiredEffort
                       ? 'Enter estimated effort to plan study time.'
                       : null,
                 ),
@@ -189,14 +241,10 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
               ],
             ),
           ),
-          const Divider(height: 1),
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: FormActionBar(
-              saveLabel: 'Save',
-              onSave: _save,
-              onCancel: () => Navigator.of(context).pop(),
-            ),
+          FormActionBar(
+            saveLabel: 'Save',
+            onSave: _deletingSubject ? null : _save,
+            onCancel: () => Navigator.of(context).pop(),
           ),
         ],
       ),

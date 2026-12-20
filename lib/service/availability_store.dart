@@ -3,12 +3,13 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../model/availability_block.dart';
+import 'write_queue.dart';
 
 class AvailabilityStore {
   final _preferences = SharedPreferencesAsync();
   static const _key = 'assignment_tracker.availability.v1';
   List<AvailabilityBlock> _blocks = [];
-  Future<void> _pendingWrite = Future<void>.value();
+  final _writes = WriteQueue();
 
   List<AvailabilityBlock> get blocks => List.unmodifiable(_blocks);
 
@@ -45,7 +46,7 @@ class AvailabilityStore {
     required Weekday day,
     required Duration start,
     required Duration end,
-  }) => _write(() {
+  }) => _writes.enqueue(() {
     if (start >= end) {
       throw const FormatException('Start time must be earlier than end time.');
     }
@@ -62,32 +63,28 @@ class AvailabilityStore {
       throw StateError('This availability block no longer exists.');
     }
     final saved = AvailabilityBlock(
-      id:
-          id ??
-          _blocks.fold<int>(
-                0,
-                (highest, block) => block.id > highest ? block.id : highest,
-              ) +
-              1,
+      id: id ?? _nextId(),
       dayOfWeek: day,
       startTime: start,
       endTime: end,
     );
-    return [
+    return _persist([
       for (final block in _blocks)
         if (block.id != id) block,
       saved,
-    ];
+    ]);
   });
 
-  Future<void> delete(int id) =>
-      _write(() => _blocks.where((block) => block.id != id).toList());
+  Future<void> delete(int id) => _writes.enqueue(
+    () => _persist(_blocks.where((block) => block.id != id).toList()),
+  );
 
-  Future<void> _write(List<AvailabilityBlock> Function() change) {
-    final write = _pendingWrite.then((_) => _persist(change()));
-    _pendingWrite = write.catchError((Object _) {});
-    return write;
-  }
+  int _nextId() =>
+      _blocks.fold<int>(
+        0,
+        (maxId, block) => block.id > maxId ? block.id : maxId,
+      ) +
+      1;
 
   Future<void> _persist(List<AvailabilityBlock> updated) async {
     await _preferences.setString(_key, jsonEncode(updated));

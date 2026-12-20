@@ -68,16 +68,11 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
   }
 
   Future<void> _confirmDelete() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => ConfirmDeleteDialog(
-        title: 'Delete Assignment',
-        itemLabel: item.title,
-        message: 'Its linked study sessions will also be deleted.',
-        confirmLabel: 'Delete',
-        onConfirm: () => Navigator.pop(dialogContext, true),
-        onCancel: () => Navigator.pop(dialogContext, false),
-      ),
+    final confirmed = await ConfirmDeleteDialog.show(
+      context,
+      title: 'Delete Assignment',
+      itemLabel: item.title,
+      message: 'Its linked study sessions will also be deleted.',
     );
     if (confirmed != true || !mounted) return;
     if (await _persist(() => widget.onDelete(item.id)) && mounted) {
@@ -93,7 +88,6 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
         builder: (_) => AssignmentFormScreen(
           subjectStore: widget.subjectStore,
           item: item,
-          isEditing: true,
           requiredForPlanning: requiredForPlanning,
         ),
       ),
@@ -119,7 +113,8 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final priority = PriorityService().calculatePriority(item);
+    final priorityService = PriorityService();
+    final priority = priorityService.calculatePriority(item);
     final isCompleted = item.status == AssignmentStatus.completed;
 
     return Scaffold(
@@ -158,7 +153,7 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
                   Text(
                     item.estimatedEffort == null
                         ? 'Not set'
-                        : '${(item.estimatedEffort! * 60).round()} minutes',
+                        : '${item.estimatedMinutes} minutes',
                   ),
                   Icons.schedule_outlined,
                 ),
@@ -181,7 +176,7 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
                       : PriorityBadge(priority: priority, shortLabel: true),
                   Icons.flag_outlined,
                 ),
-                if (PriorityService().isOverdue(item))
+                if (priorityService.isOverdue(item))
                   _detail(
                     context,
                     'Overdue',

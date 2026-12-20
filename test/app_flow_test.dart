@@ -22,6 +22,45 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
   });
 
+  testWidgets('cancel or confirm deleting the selected subject', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const AssignmentTrackerApp());
+    await tester.pumpAndSettle();
+    await tapLabel(tester, 'Add');
+    await tester.enterText(find.byType(TextFormField).first, 'Soil survey');
+    await tapLabel(tester, '+ Add subject');
+    await tester.enterText(find.byType(TextFormField), 'Geography');
+    await tapLabel(tester, 'Save subject');
+    await tapLabel(tester, 'Delete subject');
+    expect(find.text('Delete Subject'), findsOneWidget);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Cancel').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Geography'), findsOneWidget);
+    await tapLabel(tester, 'Delete subject');
+    await tapLabel(tester, 'Delete');
+    expect(find.text('Subject deleted.'), findsOneWidget);
+    expect(find.text('Geography'), findsNothing);
+    expect(find.text('Soil survey'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tapLabel(tester, 'Save');
+    expect(find.text('Enter a subject name.'), findsOneWidget);
+  });
+
+  testWidgets('editing an assignment protects its saved subject', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const AssignmentTrackerApp());
+    await tester.pumpAndSettle();
+    await tapLabel(tester, 'History essay');
+    await tapLabel(tester, 'Edit');
+    await tapLabel(tester, 'Delete subject');
+    expect(find.text('Delete Subject'), findsNothing);
+    expect(find.textContaining('linked assignments'), findsOneWidget);
+    expect(find.text('History'), findsOneWidget);
+  });
+
   testWidgets(
     'list orders by priority and filters update after edit and deletion',
     (tester) async {

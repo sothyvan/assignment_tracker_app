@@ -138,14 +138,10 @@ class _AvailabilityFormScreenState extends State<AvailabilityFormScreen> {
             ],
           ),
         ),
-        const Divider(height: 1),
-        Padding(
-          padding: const EdgeInsets.all(8),
-          child: FormActionBar(
-            saveLabel: 'Save block',
-            onSave: _saving ? null : _save,
-            onCancel: _saving ? null : () => Navigator.of(context).pop(),
-          ),
+        FormActionBar(
+          saveLabel: 'Save block',
+          onSave: _saving ? null : _save,
+          onCancel: _saving ? null : () => Navigator.of(context).pop(),
         ),
       ],
     ),

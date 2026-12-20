@@ -18,6 +18,23 @@ class ConfirmDeleteDialog extends StatelessWidget {
   final VoidCallback onConfirm;
   final VoidCallback onCancel;
 
+  static Future<bool?> show(
+    BuildContext context, {
+    required String title,
+    required String itemLabel,
+    required String message,
+  }) => showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => ConfirmDeleteDialog(
+      title: title,
+      itemLabel: itemLabel,
+      message: message,
+      confirmLabel: 'Delete',
+      onConfirm: () => Navigator.pop(dialogContext, true),
+      onCancel: () => Navigator.pop(dialogContext, false),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => Dialog(
     insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),

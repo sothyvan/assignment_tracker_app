@@ -21,6 +21,9 @@ class StudyCapacity {
 }
 
 class StudyplanningService {
+  static const _missingEffort =
+      'Please enter the estimated effort before booking.';
+
   // Adjacent blocks remain separately editable, but form one booking window.
   Map<Weekday, List<_ClockRange>> _weeklyRanges(
     List<AvailabilityBlock> blocks,
@@ -42,14 +45,12 @@ class StudyplanningService {
   int _remainingMinutes(Assignment assignment, List<StudySession> sessions) {
     final estimate = assignment.estimatedEffort;
     if (estimate == null || estimate <= 0) {
-      throw const FormatException(
-        'Please enter the estimated effort before booking.',
-      );
+      throw const FormatException(_missingEffort);
     }
     final booked = sessions
         .where((s) => s.assignment.id == assignment.id)
         .fold<int>(0, (total, s) => total + s.durationMinutes);
-    return math.max(0, (estimate * 60).round() - booked);
+    return math.max(0, assignment.estimatedMinutes! - booked);
   }
 
   StudyCapacity calculateCapacity({
@@ -92,9 +93,8 @@ class StudyplanningService {
         time.inHours,
         time.inMinutes.remainder(60),
       );
-      for (final range
-          in schedule[Weekday.values[day.weekday - 1]] ??
-              const <_ClockRange>[]) {
+      final weekday = Weekday.values[day.weekday - 1];
+      for (final range in schedule[weekday] ?? const <_ClockRange>[]) {
         var start = at(range.start);
         var end = at(range.end);
         if (start.isBefore(earliest)) start = earliest;
@@ -134,9 +134,8 @@ class StudyplanningService {
     if (assignment.status == AssignmentStatus.completed) {
       return 'Cannot book a study session for a completed assignment.';
     }
-    if (assignment.estimatedEffort == null ||
-        assignment.estimatedEffort! <= 0) {
-      return 'Please enter the estimated effort before booking.';
+    if ((assignment.estimatedEffort ?? 0) <= 0) {
+      return _missingEffort;
     }
     if (!start.isBefore(end) || newSession.durationMinutes < 1) {
       return 'Start time must be before end time.';
@@ -155,14 +154,12 @@ class StudyplanningService {
 
     final sessionStart = Duration(hours: start.hour, minutes: start.minute);
     final sessionEnd = Duration(hours: end.hour, minutes: end.minute);
-    final ranges = _weeklyRanges(
-      availabilityBlocks,
-    )[Weekday.values[start.weekday - 1]];
-    final fitsAvailability =
-        ranges?.any(
-          (range) => sessionStart >= range.start && sessionEnd <= range.end,
-        ) ??
-        false;
+    final weekday = Weekday.values[start.weekday - 1];
+    final ranges =
+        _weeklyRanges(availabilityBlocks)[weekday] ?? const <_ClockRange>[];
+    final fitsAvailability = ranges.any(
+      (range) => sessionStart >= range.start && sessionEnd <= range.end,
+    );
     if (!fitsAvailability) {
       return 'This session is outside your availability.';
     }

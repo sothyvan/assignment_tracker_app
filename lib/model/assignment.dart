@@ -1,5 +1,5 @@
-import 'subject.dart';
 import 'assignment_status.dart';
+import 'subject.dart';
 
 class Assignment {
   final int id;
@@ -19,6 +19,11 @@ class Assignment {
     this.estimatedEffort,
     this.status = AssignmentStatus.pending,
   });
+
+  int? get estimatedMinutes {
+    final hours = estimatedEffort;
+    return hours == null ? null : (hours * Duration.minutesPerHour).round();
+  }
 
   Assignment withStatus(AssignmentStatus newStatus) => Assignment(
     id: id,

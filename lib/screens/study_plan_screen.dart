@@ -7,6 +7,7 @@ import '../service/availability_store.dart';
 import '../service/study_planning_service.dart';
 import '../utils/date_formatters.dart';
 import '../widgets/shared/confirm_delete_dialog.dart';
+import '../widgets/shared/schedule_card.dart';
 import 'study_session_form_screen.dart';
 
 class StudyPlanScreen extends StatefulWidget {
@@ -44,10 +45,7 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
 
     // Release this session temporarily when calculating its replacement.
     final otherSessions = widget.store.sessions
-        .where(
-          (saved) =>
-              saved.id != session.id || saved.assignment.id != assignment.id,
-        )
+        .where((saved) => !session.hasSameIdAs(saved))
         .toList();
     final capacity = StudyplanningService().calculateCapacity(
       assignment: assignment,
@@ -83,19 +81,14 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
 
   Future<void> _delete(StudySession session) async {
     if (_busy) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => ConfirmDeleteDialog(
-        title: 'Delete Study Session',
-        itemLabel:
-            '${session.assignment.title}\n'
-            '${formatDueDate(session.startDateTime, includeTime: false)}, '
-            '${formatTimeRange(context, session.startDateTime, session.endDateTime)}',
-        message: 'This session will be removed from your study plan.',
-        confirmLabel: 'Delete',
-        onConfirm: () => Navigator.pop(dialogContext, true),
-        onCancel: () => Navigator.pop(dialogContext, false),
-      ),
+    final confirmed = await ConfirmDeleteDialog.show(
+      context,
+      title: 'Delete Study Session',
+      itemLabel:
+          '${session.assignment.title}\n'
+          '${formatDueDate(session.startDateTime, includeTime: false)}, '
+          '${formatTimeRange(context, session.startDateTime, session.endDateTime)}',
+      message: 'This session will be removed from your study plan.',
     );
     if (confirmed != true || !mounted) return;
     setState(() => _busy = true);
@@ -153,58 +146,15 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   for (final session in day.value)
-                    Card(
-                      margin: const EdgeInsets.only(top: 8),
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              session.assignment.title,
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                const Icon(Icons.schedule_outlined, size: 18),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    formatTimeRange(
-                                      context,
-                                      session.startDateTime,
-                                      session.endDateTime,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: Wrap(
-                                spacing: 8,
-                                runSpacing: 4,
-                                children: [
-                                  OutlinedButton(
-                                    onPressed: _busy
-                                        ? null
-                                        : () => _edit(session),
-                                    child: const Text('Edit'),
-                                  ),
-                                  OutlinedButton(
-                                    onPressed: _busy
-                                        ? null
-                                        : () => _delete(session),
-                                    child: const Text('Delete'),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+                    ScheduleCard(
+                      title: session.assignment.title,
+                      timeRange: formatTimeRange(
+                        context,
+                        session.startDateTime,
+                        session.endDateTime,
                       ),
+                      onEdit: _busy ? null : () => _edit(session),
+                      onDelete: _busy ? null : () => _delete(session),
                     ),
                   const SizedBox(height: 16),
                 ],

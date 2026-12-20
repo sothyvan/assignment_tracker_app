@@ -180,14 +180,10 @@ class _StudySessionFormScreenState extends State<StudySessionFormScreen> {
                 ),
               ),
             ),
-            const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: FormActionBar(
-                saveLabel: 'Save session',
-                onSave: _saving ? null : _save,
-                onCancel: _saving ? null : () => Navigator.of(context).pop(),
-              ),
+            FormActionBar(
+              saveLabel: 'Save session',
+              onSave: _saving ? null : _save,
+              onCancel: _saving ? null : () => Navigator.of(context).pop(),
             ),
           ],
         ),

@@ -1,6 +1,6 @@
 import '../model/assignment.dart';
-import '../model/assignment_status.dart';
 import '../model/assignment_priority.dart';
+import '../model/assignment_status.dart';
 
 class PriorityService {
   AssignmentPriority? calculatePriority(
@@ -30,11 +30,11 @@ class PriorityService {
 
     if (slack <= const Duration(hours: 24)) {
       return AssignmentPriority.high;
-    } else if (slack <= const Duration(hours: 72)) {
-      return AssignmentPriority.medium;
-    } else {
-      return AssignmentPriority.low;
     }
+    if (slack <= const Duration(hours: 72)) {
+      return AssignmentPriority.medium;
+    }
+    return AssignmentPriority.low;
   }
 
   bool isOverdue(Assignment assignment, {DateTime? now}) {
