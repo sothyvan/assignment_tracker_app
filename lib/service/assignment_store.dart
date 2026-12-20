@@ -4,7 +4,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../model/assignment.dart';
 import '../model/assignment_status.dart';
+import '../model/availability_block.dart';
+import '../model/study_session.dart';
 import '../model/subject.dart';
+import 'study_planning_service.dart';
 
 class AssignmentStore {
   AssignmentStore({SharedPreferencesAsync? preferences})
@@ -13,53 +16,98 @@ class AssignmentStore {
   static const _storageKey = 'assignment_tracker.assignments.v1';
   final SharedPreferencesAsync _preferences;
   List<Assignment> _assignments = [];
+  List<StudySession> _sessions = [];
   Future<void> _pendingWrite = Future<void>.value();
 
   List<Assignment> get assignments => List.unmodifiable(_assignments);
+  List<StudySession> get sessions => List.unmodifiable(_sessions);
 
   Future<void> load() async {
     final stored = await _preferences.getString(_storageKey);
     if (stored == null) {
       final samples = _sampleAssignments();
-      await _persist(samples);
-      _assignments = samples;
+      await _persist(samples, []);
       return;
     }
 
-    final decoded = jsonDecode(stored) as List<dynamic>;
-    _assignments = decoded
-        .map((entry) => Assignment.fromJson(entry as Map<String, dynamic>))
-        .toList();
+    final assignments = <Assignment>[];
+    final sessions = <StudySession>[];
+    for (final entry in jsonDecode(stored) as List<dynamic>) {
+      final assignment = Assignment.fromJson(entry as Map<String, dynamic>);
+      assignments.add(assignment);
+      for (final session in entry['sessions'] as List<dynamic>? ?? const []) {
+        sessions.add(
+          StudySession.fromJson(session as Map<String, dynamic>, assignment),
+        );
+      }
+    }
+    _assignments = assignments;
+    _sessions = sessions;
   }
 
   Future<void> add(Assignment assignment) =>
-      _write((current) => [...current, assignment]);
+      _write(() => _persist([..._assignments, assignment], _sessions));
 
-  Future<void> update(Assignment assignment) => _write((current) {
-    final index = current.indexWhere((item) => item.id == assignment.id);
+  Future<void> update(Assignment assignment) => _write(() {
+    final index = _assignments.indexWhere((item) => item.id == assignment.id);
     if (index == -1) throw StateError('Assignment no longer exists.');
-    return [...current]..[index] = assignment;
+    final updated = [..._assignments]..[index] = assignment;
+    return _persist(updated, [
+      for (final session in _sessions)
+        if (session.assignment.id == assignment.id)
+          session.withAssignment(assignment)
+        else
+          session,
+    ]);
   });
 
-  Future<void> delete(int id) =>
-      _write((current) => current.where((item) => item.id != id).toList());
+  Future<void> delete(int id) => _write(
+    () => _persist(
+      _assignments.where((item) => item.id != id).toList(),
+      _sessions.where((session) => session.assignment.id != id).toList(),
+    ),
+  );
 
-  Future<void> _write(List<Assignment> Function(List<Assignment>) change) {
-    final write = _pendingWrite.then((_) async {
-      final updated = change(_assignments);
-      await _persist(updated);
-      _assignments = updated;
-    });
+  Future<void> bookSession(
+    StudySession session,
+    List<AvailabilityBlock> blocks,
+  ) => _write(() {
+    final current = _assignments.firstWhere(
+      (a) => a.id == session.assignment.id,
+    );
+    final booking = session.withAssignment(current);
+    final error = StudyplanningService().validateBooking(
+      newSession: booking,
+      availabilityBlocks: blocks,
+      existingSessions: _sessions,
+    );
+    if (error != null) throw FormatException(error);
+    return _persist(_assignments, [..._sessions, booking]);
+  });
+
+  Future<void> _write(Future<void> Function() change) {
+    final write = _pendingWrite.then((_) => change());
     // Report this write's error to its caller while allowing later writes to run.
     _pendingWrite = write.catchError((Object _) {});
     return write;
   }
 
-  Future<void> _persist(List<Assignment> assignments) async {
-    final encoded = jsonEncode(
-      assignments.map((assignment) => assignment.toJson()).toList(),
-    );
+  Future<void> _persist(
+    List<Assignment> assignments,
+    List<StudySession> sessions,
+  ) async {
+    // Use a single write so assignment deletion also removes its bookings.
+    final byAssignment = <int, List<StudySession>>{};
+    for (final session in sessions) {
+      (byAssignment[session.assignment.id] ??= []).add(session);
+    }
+    final encoded = jsonEncode([
+      for (final assignment in assignments)
+        {...assignment.toJson(), 'sessions': byAssignment[assignment.id] ?? []},
+    ]);
     await _preferences.setString(_storageKey, encoded);
+    _assignments = assignments;
+    _sessions = sessions;
   }
 
   List<Assignment> _sampleAssignments() {

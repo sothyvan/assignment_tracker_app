@@ -1,66 +1,70 @@
 import 'package:flutter/material.dart';
 
+import '../model/study_session.dart';
+import '../utils/date_formatters.dart';
+
 class StudyPlanScreen extends StatelessWidget {
-  const StudyPlanScreen({super.key});
+  const StudyPlanScreen({super.key, required this.sessions});
+
+  final List<StudySession> sessions;
 
   @override
   Widget build(BuildContext context) {
+    final ordered = [...sessions]
+      ..sort((a, b) => a.startDateTime.compareTo(b.startDateTime));
+    final days = <DateTime, List<StudySession>>{};
+    for (final session in ordered) {
+      final date = DateUtils.dateOnly(session.startDateTime);
+      (days[date] ??= []).add(session);
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Study Plan')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [
-          const SizedBox(height: 8),
-          const _StudyDay(
-            date: 'Wed, 2 Dec',
-            sessions: ['History essay', '4:00-5:00 PM'],
-          ),
-          const _StudyDay(
-            date: 'Fri, 4 Dec',
-            sessions: ['Lab notebook', '1:30-2:30 PM'],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StudyDay extends StatelessWidget {
-  const _StudyDay({required this.date, required this.sessions});
-  final String date;
-  final List<String> sessions;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 16),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(date, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 8),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      body: days.isEmpty
+          ? const Center(child: Text('No saved study sessions.'))
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
               children: [
-                Text(
-                  sessions[0],
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    const Icon(Icons.schedule_outlined, size: 18),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(sessions[1])),
-                  ],
-                ),
+                for (final day in days.entries) ...[
+                  Text(
+                    formatDueDate(day.key, includeTime: false),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  for (final session in day.value)
+                    Card(
+                      margin: const EdgeInsets.only(top: 8),
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              session.assignment.title,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                const Icon(Icons.schedule_outlined, size: 18),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    formatTimeRange(
+                                      context,
+                                      session.startDateTime,
+                                      session.endDateTime,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 16),
+                ],
               ],
             ),
-          ),
-        ),
-      ],
-    ),
-  );
+    );
+  }
 }

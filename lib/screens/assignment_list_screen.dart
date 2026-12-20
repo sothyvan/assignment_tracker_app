@@ -30,6 +30,8 @@ class AssignmentListScreen extends StatefulWidget {
     required this.onAssignmentAdded,
     required this.onAssignmentUpdated,
     required this.onAssignmentDeleted,
+    required this.onPlan,
+    required this.onViewSessions,
   });
 
   final List<Assignment> assignments;
@@ -37,6 +39,8 @@ class AssignmentListScreen extends StatefulWidget {
   final Future<void> Function(Assignment assignment) onAssignmentAdded;
   final Future<void> Function(Assignment assignment) onAssignmentUpdated;
   final Future<void> Function(int id) onAssignmentDeleted;
+  final ValueChanged<Assignment> onPlan;
+  final ValueChanged<Assignment> onViewSessions;
 
   @override
   State<AssignmentListScreen> createState() => _AssignmentListScreenState();
@@ -156,6 +160,8 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
                       item: assignment,
                       onUpdate: widget.onAssignmentUpdated,
                       onDelete: widget.onAssignmentDeleted,
+                      onPlan: widget.onPlan,
+                      onViewSessions: widget.onViewSessions,
                     ),
                   ),
                 ),

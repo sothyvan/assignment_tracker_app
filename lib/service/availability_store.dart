@@ -10,6 +10,8 @@ class AvailabilityStore {
   List<AvailabilityBlock> _blocks = [];
   Future<void> _pendingWrite = Future<void>.value();
 
+  List<AvailabilityBlock> get blocks => List.unmodifiable(_blocks);
+
   List<AvailabilityBlock> blocksFor(Weekday day) =>
       _blocks.where((block) => block.dayOfWeek == day).toList()
         ..sort((a, b) => a.startTime.compareTo(b.startTime));

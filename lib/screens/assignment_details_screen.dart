@@ -9,8 +9,6 @@ import '../widgets/shared/confirm_delete_dialog.dart';
 import '../widgets/shared/priority_badge.dart';
 import '../widgets/shared/status_badge.dart';
 import 'assignment_form_screen.dart';
-import 'study_plan_screen.dart';
-import 'study_planning_screen.dart';
 
 class AssignmentDetailsScreen extends StatefulWidget {
   const AssignmentDetailsScreen({
@@ -19,12 +17,16 @@ class AssignmentDetailsScreen extends StatefulWidget {
     required this.subjectStore,
     required this.onUpdate,
     required this.onDelete,
+    required this.onPlan,
+    required this.onViewSessions,
   });
 
   final Assignment item;
   final SubjectStore subjectStore;
   final Future<void> Function(Assignment assignment) onUpdate;
   final Future<void> Function(int id) onDelete;
+  final ValueChanged<Assignment> onPlan;
+  final ValueChanged<Assignment> onViewSessions;
 
   @override
   State<AssignmentDetailsScreen> createState() =>
@@ -98,26 +100,21 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
     );
     if (updated == null || !mounted) return;
     if (await _persist(() => widget.onUpdate(updated)) && mounted) {
-      Navigator.of(context).pop();
+      if (requiredForPlanning) {
+        setState(() => item = updated);
+        widget.onPlan(updated);
+      } else {
+        Navigator.of(context).pop();
+      }
     }
   }
 
-  Future<void> _planStudyTime(BuildContext context) async {
-    if (item.estimatedEffort == null) {
-      await _edit(requiredForPlanning: true);
+  void _planStudyTime() {
+    if ((item.estimatedEffort ?? 0) <= 0) {
+      _edit(requiredForPlanning: true);
       return;
     }
-
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => StudyPlanningScreen(
-          enoughTime: !PriorityService().isOverdue(item),
-          assignmentTitle: item.title,
-          dueDate: 'Due ${formatDueDate(item.deadline)}',
-          effortMinutes: (item.estimatedEffort! * 60).round(),
-        ),
-      ),
-    );
+    widget.onPlan(item);
   }
 
   @override
@@ -198,20 +195,12 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
                 Text(item.description ?? 'No description added.'),
                 const SizedBox(height: 14),
                 FilledButton(
-                  onPressed: _saving || isCompleted
-                      ? null
-                      : () => _planStudyTime(context),
+                  onPressed: _saving || isCompleted ? null : _planStudyTime,
                   child: const Text('Plan Study Time'),
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton(
-                  onPressed: _saving
-                      ? null
-                      : () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const StudyPlanScreen(),
-                          ),
-                        ),
+                  onPressed: _saving ? null : () => widget.onViewSessions(item),
                   child: const Text('View saved sessions'),
                 ),
                 if (isCompleted)

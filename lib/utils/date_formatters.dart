@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _months = [
   'Jan',
@@ -13,6 +15,12 @@ const _months = [
   'Nov',
   'Dec',
 ];
+
+String formatTimeRange(BuildContext context, DateTime start, DateTime end) {
+  final from = TimeOfDay.fromDateTime(start).format(context);
+  final to = TimeOfDay.fromDateTime(end).format(context);
+  return '$from – $to';
+}
 
 String formatDueDate(DateTime dateTime, {bool includeTime = true}) {
   final date =

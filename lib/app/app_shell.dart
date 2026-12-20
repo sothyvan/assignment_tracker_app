@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../model/assignment.dart';
+import '../model/study_session.dart';
 import '../screens/assignment_list_screen.dart';
 import '../screens/availability_screen.dart';
 import '../screens/study_plan_screen.dart';
+import '../screens/study_planning_screen.dart';
 import '../service/assignment_store.dart';
 import '../service/availability_store.dart';
 import '../service/subject_store.dart';
@@ -67,6 +69,43 @@ class _AppShellState extends State<AppShell> {
     if (mounted) setState(() => _assignments = _assignmentStore.assignments);
   }
 
+  Future<void> _bookSession(StudySession session) async {
+    await _assignmentStore.bookSession(session, _availabilityStore.blocks);
+    if (mounted) setState(() {});
+  }
+
+  void _openPlanning(Assignment assignment) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => StudyPlanningScreen(
+          assignment: assignment,
+          blocks: _availabilityStore.blocks,
+          sessions: _assignmentStore.sessions,
+          onBook: _bookSession,
+          onBooked: () {
+            setState(() => _selectedIndex = 2);
+            Navigator.of(context).popUntil((route) => route.isFirst);
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Study session saved.')),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  void _viewSessions(Assignment assignment) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => StudyPlanScreen(
+          sessions: _assignmentStore.sessions
+              .where((s) => s.assignment.id == assignment.id)
+              .toList(),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = [
@@ -76,9 +115,11 @@ class _AppShellState extends State<AppShell> {
         onAssignmentAdded: _addAssignment,
         onAssignmentUpdated: _updateAssignment,
         onAssignmentDeleted: _deleteAssignment,
+        onPlan: _openPlanning,
+        onViewSessions: _viewSessions,
       ),
       AvailabilityScreen(store: _availabilityStore),
-      const StudyPlanScreen(),
+      StudyPlanScreen(sessions: _assignmentStore.sessions),
     ];
 
     return Scaffold(

@@ -14,7 +14,9 @@ An offline Flutter app for students to organize assignments and plan study time.
 
 The UI follows the Milestone 3 wireframe layouts with black text and primary controls, white backgrounds, softly rounded borders, and subtle status tints. It includes Assignment List, Assignment Details, Assignment Form, Subject Form, Weekly Availability, Availability Block Form, Study Planning, Study Session Form, and Study Plan screens. Filters are All, Pending, and Completed. Shared widgets live under `lib/widgets/shared/`.
 
-Assignments are stored locally using `shared_preferences`. The sample assignments are seeded on first launch. Adding, editing, marking completed, reopening as pending, and deleting an assignment all persist across app restarts. Assignment form validation covers the required title, subject, and deadline. Weekly Availability saves recurring blocks locally, groups them by weekday, and allows adjacent time ranges while rejecting overlaps on the same day. Study-session booking is not connected yet. Notifications and reminders are excluded from the current scope.
+Assignments are stored locally using `shared_preferences`. The sample assignments are seeded on first launch. Adding, editing, marking completed, reopening as pending, and deleting an assignment all persist across app restarts. Assignment form validation covers the required title, subject, and deadline. Weekly Availability saves recurring blocks locally, groups them by weekday, and allows adjacent time ranges while rejecting overlaps on the same day.
+
+Use **Plan Study Time** on a pending assignment to compare its remaining effort with unbooked time before the deadline. **Book a session** suggests the earliest available slot, up to 60 minutes. You can adjust the date and times before saving. The Study Plan groups saved sessions by date. Deleting an assignment also removes its sessions.
 
 Use **+ Add subject** on the Assignment Form to save a custom subject locally. It is selected immediately and stays available even if you cancel or later delete the assignment.
 
