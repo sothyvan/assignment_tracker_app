@@ -71,6 +71,10 @@ class _AppShellState extends State<AppShell> {
 
   Future<void> _bookSession(StudySession session) async {
     await _assignmentStore.bookSession(session, _availabilityStore.blocks);
+    _refreshStudyPlan();
+  }
+
+  void _refreshStudyPlan() {
     if (mounted) setState(() {});
   }
 
@@ -98,9 +102,10 @@ class _AppShellState extends State<AppShell> {
     Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => StudyPlanScreen(
-          sessions: _assignmentStore.sessions
-              .where((s) => s.assignment.id == assignment.id)
-              .toList(),
+          store: _assignmentStore,
+          availabilityStore: _availabilityStore,
+          onChanged: _refreshStudyPlan,
+          assignmentId: assignment.id,
         ),
       ),
     );
@@ -119,7 +124,11 @@ class _AppShellState extends State<AppShell> {
         onViewSessions: _viewSessions,
       ),
       AvailabilityScreen(store: _availabilityStore),
-      StudyPlanScreen(sessions: _assignmentStore.sessions),
+      StudyPlanScreen(
+        store: _assignmentStore,
+        availabilityStore: _availabilityStore,
+        onChanged: _refreshStudyPlan,
+      ),
     ];
 
     return Scaffold(

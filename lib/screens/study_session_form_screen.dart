@@ -16,11 +16,13 @@ class StudySessionFormScreen extends StatefulWidget {
     required this.assignment,
     required this.capacity,
     required this.onBook,
+    this.initialSession,
   });
 
   final Assignment assignment;
   final StudyCapacity capacity;
   final Future<void> Function(StudySession) onBook;
+  final StudySession? initialSession;
 
   @override
   State<StudySessionFormScreen> createState() => _StudySessionFormScreenState();
@@ -36,9 +38,16 @@ class _StudySessionFormScreenState extends State<StudySessionFormScreen> {
   @override
   void initState() {
     super.initState();
-    final first = widget.capacity.windows.first;
-    _date = first.start;
-    _suggestTimes(first);
+    final session = widget.initialSession;
+    if (session != null) {
+      _date = session.startDateTime;
+      _start = session.startDateTime;
+      _end = session.endDateTime;
+    } else {
+      final first = widget.capacity.windows.first;
+      _date = first.start;
+      _suggestTimes(first);
+    }
   }
 
   void _suggestTimes(StudyWindow window) {
@@ -72,7 +81,7 @@ class _StudySessionFormScreenState extends State<StudySessionFormScreen> {
       _error = null;
     });
     final session = StudySession(
-      id: DateTime.now().microsecondsSinceEpoch,
+      id: widget.initialSession?.id ?? DateTime.now().microsecondsSinceEpoch,
       assignment: widget.assignment,
       startDateTime: _onDate(_start),
       endDateTime: _onDate(_end),

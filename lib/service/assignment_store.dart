@@ -72,6 +72,45 @@ class AssignmentStore {
     StudySession session,
     List<AvailabilityBlock> blocks,
   ) => _write(() {
+    final booking = _validateSession(session, blocks, _sessions);
+    return _persist(_assignments, [..._sessions, booking]);
+  });
+
+  Future<void> updateSession(
+    StudySession session,
+    List<AvailabilityBlock> blocks,
+  ) => _write(() {
+    final index = _sessions.indexWhere(
+      (saved) =>
+          saved.id == session.id &&
+          saved.assignment.id == session.assignment.id,
+    );
+    if (index == -1) throw StateError('Study session no longer exists.');
+
+    final others = [..._sessions]..removeAt(index);
+    final updated = _validateSession(session, blocks, others);
+    final sessions = [..._sessions]..[index] = updated;
+    return _persist(_assignments, sessions);
+  });
+
+  Future<void> deleteSession(StudySession session) => _write(
+    () => _persist(
+      _assignments,
+      _sessions
+          .where(
+            (saved) =>
+                saved.id != session.id ||
+                saved.assignment.id != session.assignment.id,
+          )
+          .toList(),
+    ),
+  );
+
+  StudySession _validateSession(
+    StudySession session,
+    List<AvailabilityBlock> blocks,
+    List<StudySession> existingSessions,
+  ) {
     final current = _assignments.firstWhere(
       (a) => a.id == session.assignment.id,
     );
@@ -79,11 +118,11 @@ class AssignmentStore {
     final error = StudyplanningService().validateBooking(
       newSession: booking,
       availabilityBlocks: blocks,
-      existingSessions: _sessions,
+      existingSessions: existingSessions,
     );
     if (error != null) throw FormatException(error);
-    return _persist(_assignments, [..._sessions, booking]);
-  });
+    return booking;
+  }
 
   Future<void> _write(Future<void> Function() change) {
     final write = _pendingWrite.then((_) => change());
