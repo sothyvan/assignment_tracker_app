@@ -1,0 +1,174 @@
+import 'package:assignment_tracker_app/main.dart';
+import 'package:assignment_tracker_app/model/assignment.dart';
+import 'package:assignment_tracker_app/model/availability_block.dart';
+import 'package:assignment_tracker_app/model/subject.dart';
+import 'package:assignment_tracker_app/service/assignment_store.dart';
+import 'package:assignment_tracker_app/service/availability_store.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+Future<void> tapLabel(WidgetTester tester, String label) async {
+  final target = find.text(label);
+  await tester.ensureVisible(target);
+  await tester.tap(target);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  setUp(() {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+  });
+
+  testWidgets(
+    'list orders by priority and filters update after edit and deletion',
+    (tester) async {
+      final store = AssignmentStore();
+      final now = DateTime.now();
+      final subject = Subject(id: 1, name: 'History');
+      for (final (id, title, hours) in [
+        (1, 'Low task', 100),
+        (2, 'High task', 5),
+        (3, 'Medium task', 50),
+      ]) {
+        await store.add(
+          Assignment(
+            id: id,
+            title: title,
+            subject: subject,
+            deadline: now.add(Duration(hours: hours)),
+            estimatedEffort: 1,
+          ),
+        );
+      }
+      await tester.pumpWidget(const AssignmentTrackerApp());
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(find.text('High task')).dy,
+        lessThan(tester.getTopLeft(find.text('Medium task')).dy),
+      );
+      expect(
+        tester.getTopLeft(find.text('Medium task')).dy,
+        lessThan(tester.getTopLeft(find.text('Low task')).dy),
+      );
+      await tapLabel(tester, 'Completed');
+      expect(find.text('No assignments match this filter.'), findsOneWidget);
+      await tapLabel(tester, 'Pending');
+      await tapLabel(tester, 'High task');
+      await tapLabel(tester, 'Edit');
+      await tester.enterText(find.byType(TextFormField).first, 'Revised task');
+      await tapLabel(tester, 'Save');
+      await tapLabel(tester, 'Revised task');
+      await tapLabel(tester, 'Delete');
+      await tapLabel(tester, 'Cancel');
+      expect(find.text('Assignment Details'), findsOneWidget);
+      await tapLabel(tester, 'Delete');
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+      expect(find.text('Revised task'), findsNothing);
+      await store.load();
+      expect(store.assignments.map((a) => a.id), [1, 3]);
+    },
+  );
+
+  testWidgets(
+    'create with a custom subject, complete, filter, and reopen after restart',
+    (tester) async {
+      await tester.pumpWidget(const AssignmentTrackerApp());
+      await tester.pumpAndSettle();
+      await tapLabel(tester, 'Add');
+      await tapLabel(tester, 'Save');
+      expect(find.text('Enter an assignment title.'), findsOneWidget);
+      expect(find.text('Enter a subject name.'), findsOneWidget);
+      expect(find.text('Choose a deadline.'), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField).first, 'Soil survey');
+      await tapLabel(tester, '+ Add subject');
+      await tester.enterText(find.byType(TextFormField), 'Geography');
+      await tapLabel(tester, 'Save subject');
+      expect(find.text('Geography'), findsOneWidget);
+      await tapLabel(tester, 'Select Deadline');
+      await tapLabel(tester, 'OK');
+      await tapLabel(tester, 'Done');
+      await tapLabel(tester, 'Save');
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tapLabel(tester, 'Soil survey');
+      await tapLabel(tester, 'Mark Completed');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, 800));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.bySubtype<SegmentedButton<dynamic>>(),
+          matching: find.text('Completed'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Soil survey'), findsOneWidget);
+      expect(find.text('History essay'), findsNothing);
+      await tapLabel(tester, 'Availability');
+      await tapLabel(tester, 'Assignments');
+      expect(find.text('History essay'), findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(const AssignmentTrackerApp());
+      await tester.pumpAndSettle();
+      await tapLabel(tester, 'Soil survey');
+      await tapLabel(tester, 'Reopen as Pending');
+      expect(find.text('Mark Completed'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'book from details, edit on Study Plan and delete from saved sessions',
+    (tester) async {
+      final today = DateTime.now();
+      final start = DateTime(today.year, today.month, today.day + 1, 9);
+      final store = AssignmentStore();
+      await store.add(
+        Assignment(
+          id: 42,
+          title: 'Lab report',
+          subject: Subject(id: 2, name: 'Biology'),
+          deadline: start.add(const Duration(minutes: 45)),
+          estimatedEffort: 1,
+        ),
+      );
+      final availability = AvailabilityStore();
+      await availability.save(
+        day: Weekday.values[start.weekday - 1],
+        start: const Duration(hours: 9),
+        end: const Duration(hours: 11),
+      );
+      await tester.pumpWidget(const AssignmentTrackerApp());
+      await tester.pumpAndSettle();
+      await tapLabel(tester, 'Lab report');
+      await tapLabel(tester, 'Plan Study Time');
+      expect(find.textContaining('15 minutes short'), findsOneWidget);
+      await tapLabel(tester, 'Book a session');
+      await tapLabel(tester, 'Save session');
+      expect(find.text('Study session saved.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tapLabel(tester, 'Edit');
+      await tapLabel(tester, 'Save session');
+      await store.load();
+      expect(store.sessions.single.durationMinutes, 45);
+      await tapLabel(tester, 'Assignments');
+      await tapLabel(tester, 'Lab report');
+      await tapLabel(tester, 'View saved sessions');
+      await tapLabel(tester, 'Delete');
+      await tapLabel(tester, 'Cancel');
+      expect(find.text('Lab report'), findsOneWidget);
+      await tapLabel(tester, 'Delete');
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+      expect(find.text('No saved study sessions.'), findsOneWidget);
+      await store.load();
+      expect(store.sessions, isEmpty);
+    },
+  );
+}

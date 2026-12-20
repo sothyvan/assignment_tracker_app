@@ -23,14 +23,14 @@ class PriorityService {
       return AssignmentPriority.notSet;
     }
 
-    final timeUntilDeadline =
-        assignment.deadline.difference(currentTime).inSeconds / 3600;
+    final effort = Duration(
+      microseconds: (estimatedEffort * Duration.microsecondsPerHour).round(),
+    );
+    final slack = assignment.deadline.difference(currentTime) - effort;
 
-    final slack = timeUntilDeadline - estimatedEffort;
-
-    if (slack <= 24) {
+    if (slack <= const Duration(hours: 24)) {
       return AssignmentPriority.high;
-    } else if (slack <= 72) {
+    } else if (slack <= const Duration(hours: 72)) {
       return AssignmentPriority.medium;
     } else {
       return AssignmentPriority.low;
