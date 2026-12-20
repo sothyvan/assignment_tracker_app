@@ -6,11 +6,10 @@ import '../model/subject.dart';
 import '../service/subject_store.dart';
 import '../utils/date_formatters.dart';
 import '../widgets/shared/date_time_field.dart';
+import '../widgets/shared/duration_field.dart';
 import '../widgets/shared/form_action_bar.dart';
 import '../widgets/shared/status_message_section.dart';
 import 'subject_form_screen.dart';
-
-enum _EffortUnit { minutes, hours }
 
 class AssignmentFormScreen extends StatefulWidget {
   const AssignmentFormScreen({
@@ -33,23 +32,19 @@ class AssignmentFormScreen extends StatefulWidget {
 class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _titleController;
-  late final TextEditingController _effortController;
   late final TextEditingController _descriptionController;
   Subject? _subject;
   DateTime? _deadline;
+  Duration? _effort;
   bool _submitted = false;
-  _EffortUnit _effortUnit = _EffortUnit.minutes;
 
   @override
   void initState() {
     super.initState();
     final item = widget.item;
     _titleController = TextEditingController(text: item?.title ?? '');
-    _effortController = TextEditingController(
-      text: item?.estimatedEffort == null
-          ? ''
-          : '${(item!.estimatedEffort! * 60).round()}',
-    );
+    final effortMinutes = ((item?.estimatedEffort ?? 0) * 60).round();
+    if (effortMinutes > 0) _effort = Duration(minutes: effortMinutes);
     _descriptionController = TextEditingController(
       text: item?.description ?? '',
     );
@@ -62,7 +57,6 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
   @override
   void dispose() {
     _titleController.dispose();
-    _effortController.dispose();
     _descriptionController.dispose();
     super.dispose();
   }
@@ -71,8 +65,9 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
     setState(() => _submitted = true);
     final valid = _formKey.currentState!.validate();
     if (!valid || _deadline == null || _subject == null) return;
+    if (widget.requiredForPlanning && _effort == null) return;
 
-    final effortMinutes = _effortInMinutes(_effortController.text.trim());
+    final effortMinutes = _effort?.inMinutes;
     final assignment = Assignment(
       id: widget.item?.id ?? DateTime.now().microsecondsSinceEpoch,
       title: _titleController.text.trim(),
@@ -85,34 +80,6 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
       status: widget.item?.status ?? AssignmentStatus.pending,
     );
     Navigator.of(context).pop(assignment);
-  }
-
-  int? _effortInMinutes(String text) {
-    if (_effortUnit == _EffortUnit.minutes) {
-      final minutes = int.tryParse(text);
-      return minutes != null && minutes > 0 ? minutes : null;
-    }
-
-    final hours = double.tryParse(text);
-    if (hours == null || !hours.isFinite || hours <= 0) return null;
-    final minutes = hours * 60;
-    if (!minutes.isFinite || minutes < 1) return null;
-    return minutes.round();
-  }
-
-  void _changeEffortUnit(_EffortUnit? unit) {
-    if (unit == null || unit == _effortUnit) return;
-    final minutes = _effortInMinutes(_effortController.text.trim());
-    setState(() {
-      _effortUnit = unit;
-      if (minutes != null) {
-        _effortController.text = unit == _EffortUnit.minutes
-            ? minutes.toString()
-            : (minutes / 60)
-                  .toStringAsFixed(6)
-                  .replaceFirst(RegExp(r'\.?0+$'), '');
-      }
-    });
   }
 
   Future<void> _addSubject() async {
@@ -197,54 +164,16 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
                 const SizedBox(height: 6),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _effortController,
-                        keyboardType: TextInputType.numberWithOptions(
-                          decimal: _effortUnit == _EffortUnit.hours,
-                        ),
-                        decoration: const InputDecoration(
-                          prefixIcon: Icon(Icons.schedule_outlined, size: 20),
-                        ),
-                        validator: (value) {
-                          final text = value?.trim() ?? '';
-                          if (text.isEmpty) {
-                            return widget.requiredForPlanning
-                                ? 'Enter estimated effort to plan study time.'
-                                : null;
-                          }
-                          if (_effortInMinutes(text) == null) {
-                            return _effortUnit == _EffortUnit.minutes
-                                ? 'Enter a number of minutes greater than zero.'
-                                : 'Enter hours equal to at least one minute.';
-                          }
-                          return null;
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    SizedBox(
-                      width: 124,
-                      child: DropdownButtonFormField<_EffortUnit>(
-                        initialValue: _effortUnit,
-                        isExpanded: true,
-                        items: const [
-                          DropdownMenuItem(
-                            value: _EffortUnit.minutes,
-                            child: Text('Minutes'),
-                          ),
-                          DropdownMenuItem(
-                            value: _EffortUnit.hours,
-                            child: Text('Hours'),
-                          ),
-                        ],
-                        onChanged: _changeEffortUnit,
-                      ),
-                    ),
-                  ],
+                DurationField(
+                  value: _effort,
+                  onChanged: (value) => setState(() => _effort = value),
+                  allowClear: !widget.requiredForPlanning,
+                  errorText:
+                      _submitted &&
+                          widget.requiredForPlanning &&
+                          _effort == null
+                      ? 'Enter estimated effort to plan study time.'
+                      : null,
                 ),
                 const SizedBox(height: 16),
                 Text(
