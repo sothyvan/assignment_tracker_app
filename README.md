@@ -26,6 +26,12 @@ When editing an assignment, keep its estimate at least as long as the total time
 
 Use **+ Add subject** on the Assignment Form to save a custom subject locally. It is selected immediately and stays available even if you cancel or later delete the assignment.
 
+## Storage recovery
+
+If startup fails, the app identifies the affected records and offers **Retry**. Retry reads local storage again. It can recover from temporary read failures. If the saved records are damaged, the app keeps them intact and blocks editing until the data can be read. Clearing app storage would erase local work.
+
+If an assignment save fails, the form keeps your draft open. Try saving again before leaving the form. Unsaved drafts are held in memory only.
+
 ## Project structure
 
 ```text
