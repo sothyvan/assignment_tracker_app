@@ -19,12 +19,50 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
   });
 
+  test('first launch starts empty and deleted data stays empty', () async {
+    final assignments = AssignmentStore();
+    final subjects = SubjectStore();
+    final availability = AvailabilityStore();
+
+    Future<void> checkEmpty() async {
+      await assignments.load();
+      await subjects.load(assignments.assignmentSubjects);
+      await availability.load();
+      expect(assignments.assignments, isEmpty);
+      expect(assignments.sessions, isEmpty);
+      expect(subjects.subjects, isEmpty);
+      expect(availability.blocks, isEmpty);
+    }
+
+    await checkEmpty();
+    final subject = await subjects.add('Math');
+    await assignments.add(
+      Assignment(
+        id: 1,
+        title: 'Quiz',
+        subject: subject,
+        deadline: DateTime(2030),
+      ),
+    );
+    await availability.save(
+      day: Weekday.monday,
+      start: const Duration(hours: 9),
+      end: const Duration(hours: 10),
+    );
+    await assignments.delete(1);
+    await subjects.delete(subject);
+    await availability.delete(availability.blocks.single.id);
+    await checkEmpty();
+  });
+
   test(
     'subject deletion tracks saved assignments and survives reload',
     () async {
       final store = AssignmentStore();
       final subjects = SubjectStore();
       await subjects.load(store.assignmentSubjects);
+      await subjects.add('History');
+      await subjects.add('Literature');
       final geography = await subjects.add('Geography');
       final assignment = Assignment(
         id: 42,
@@ -64,6 +102,7 @@ void main() {
     expect(store.assignments.single.title, 'Field report');
     expect(store.sessions, isEmpty);
     final subjects = SubjectStore();
+    await subjects.add('History'); // The legacy record also uses ID 1.
     await subjects.load(store.assignments.map((a) => a.subject));
     expect(subjects.findByName('ecology')?.id, isNot(1));
     await expectLater(subjects.add('  ECOLOGY '), throwsFormatException);
@@ -164,10 +203,21 @@ void main() {
       await store.load();
       expect(store.sessions, isEmpty);
       await store.bookSession(booking(1), blocks);
+      final other = Assignment(
+        id: 43,
+        title: 'Lab notes',
+        subject: assignment.subject,
+        deadline: assignment.deadline,
+        estimatedEffort: 1,
+      );
+      await store.add(other);
+      // Session IDs may repeat across different assignments.
+      await store.bookSession(booking(2).withAssignment(other), blocks);
       await store.delete(42);
       await restored.load();
       expect(restored.assignments.map((a) => a.id), isNot(contains(42)));
-      expect(restored.sessions, isEmpty);
+      expect(restored.sessions.single.assignment.id, other.id);
+      expect(restored.sessions.single.startDateTime, booking(2).startDateTime);
     },
   );
 }

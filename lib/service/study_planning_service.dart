@@ -5,8 +5,21 @@ import '../model/assignment_status.dart';
 import '../model/availability_block.dart';
 import '../model/study_session.dart';
 
-typedef StudyWindow = ({DateTime start, DateTime end});
-typedef _ClockRange = ({Duration start, Duration end});
+// A free slot on a specific date, such as Monday 7 January, 9 to 10.
+class StudyWindow {
+  final DateTime start;
+  final DateTime end;
+
+  StudyWindow(this.start, this.end);
+}
+
+// Weekly availability repeats, so only the clock times matter here.
+class _ClockRange {
+  final Duration start;
+  Duration end;
+
+  _ClockRange(this.start, this.end);
+}
 
 class StudyCapacity {
   StudyCapacity(this.remainingMinutes, this.windows);
@@ -14,13 +27,16 @@ class StudyCapacity {
   final int remainingMinutes;
   final List<StudyWindow> windows;
 
-  late final int freeMinutes = windows.fold<int>(
-    0,
-    (total, window) => total + window.end.difference(window.start).inMinutes,
-  );
+  int get freeMinutes {
+    int total = 0;
+    for (final window in windows) {
+      total += window.end.difference(window.start).inMinutes;
+    }
+    return total;
+  }
 }
 
-class StudyplanningService {
+class StudyPlanningService {
   static const _missingEffort =
       'Please enter the estimated effort before booking.';
 
@@ -29,14 +45,18 @@ class StudyplanningService {
     List<AvailabilityBlock> blocks,
   ) {
     final schedule = <Weekday, List<_ClockRange>>{};
-    final sorted = [...blocks]
-      ..sort((a, b) => a.startTime.compareTo(b.startTime));
+    for (final day in Weekday.values) {
+      schedule[day] = [];
+    }
+    final sorted = blocks.toList();
+    sorted.sort((a, b) => a.startTime.compareTo(b.startTime));
+
     for (final block in sorted) {
-      final ranges = schedule.putIfAbsent(block.dayOfWeek, () => []);
+      final ranges = schedule[block.dayOfWeek]!;
       if (ranges.isNotEmpty && ranges.last.end == block.startTime) {
-        ranges.last = (start: ranges.last.start, end: block.endTime);
+        ranges.last.end = block.endTime;
       } else {
-        ranges.add((start: block.startTime, end: block.endTime));
+        ranges.add(_ClockRange(block.startTime, block.endTime));
       }
     }
     return schedule;
@@ -47,9 +67,12 @@ class StudyplanningService {
     if (estimate == null || estimate <= 0) {
       throw const FormatException(_missingEffort);
     }
-    final booked = sessions
-        .where((s) => s.assignment.id == assignment.id)
-        .fold<int>(0, (total, s) => total + s.durationMinutes);
+    int booked = 0;
+    for (final session in sessions) {
+      if (session.assignment.id == assignment.id) {
+        booked += session.durationMinutes;
+      }
+    }
     return math.max(0, assignment.estimatedMinutes! - booked);
   }
 
@@ -77,48 +100,54 @@ class StudyplanningService {
       return StudyCapacity(remaining, windows);
     }
 
-    final booked = [...existingSessions]
-      ..sort((a, b) => a.startDateTime.compareTo(b.startDateTime));
+    final booked = existingSessions.toList();
+    booked.sort((a, b) => a.startDateTime.compareTo(b.startDateTime));
     final schedule = _weeklyRanges(availabilityBlocks);
-    var nextBooking = 0;
-    for (
-      var day = DateTime(earliest.year, earliest.month, earliest.day);
-      day.isBefore(deadline);
-      day = DateTime(day.year, day.month, day.day + 1)
-    ) {
-      DateTime at(Duration time) => DateTime(
-        day.year,
-        day.month,
-        day.day,
-        time.inHours,
-        time.inMinutes.remainder(60),
-      );
+
+    var day = DateTime(earliest.year, earliest.month, earliest.day);
+    int nextBooking = 0;
+    while (day.isBefore(deadline)) {
       final weekday = Weekday.values[day.weekday - 1];
-      for (final range in schedule[weekday] ?? const <_ClockRange>[]) {
-        var start = at(range.start);
-        var end = at(range.end);
+      for (final range in schedule[weekday]!) {
+        var start = _timeOnDay(day, range.start);
+        var end = _timeOnDay(day, range.end);
         if (start.isBefore(earliest)) start = earliest;
         if (end.isAfter(deadline)) end = deadline;
         if (!start.isBefore(end)) continue;
 
-        // Subtract only the part of each booking inside this availability block.
+        // Both lists are in time order. Skip bookings that already ended.
         while (nextBooking < booked.length &&
             !booked[nextBooking].endDateTime.isAfter(start)) {
           nextBooking++;
         }
-        for (var i = nextBooking; i < booked.length; i++) {
+        for (int i = nextBooking; i < booked.length; i++) {
           final session = booked[i];
           if (!session.startDateTime.isBefore(end)) break;
           if (session.startDateTime.isAfter(start)) {
-            windows.add((start: start, end: session.startDateTime));
+            windows.add(StudyWindow(start, session.startDateTime));
           }
-          if (session.endDateTime.isAfter(start)) start = session.endDateTime;
+          if (session.endDateTime.isAfter(start)) {
+            start = session.endDateTime;
+          }
           if (!start.isBefore(end)) break;
         }
-        if (start.isBefore(end)) windows.add((start: start, end: end));
+        if (start.isBefore(end)) {
+          windows.add(StudyWindow(start, end));
+        }
       }
+      day = DateTime(day.year, day.month, day.day + 1);
     }
     return StudyCapacity(remaining, windows);
+  }
+
+  DateTime _timeOnDay(DateTime day, Duration time) {
+    return DateTime(
+      day.year,
+      day.month,
+      day.day,
+      time.inHours,
+      time.inMinutes % 60,
+    );
   }
 
   String? validateBooking({
@@ -155,20 +184,22 @@ class StudyplanningService {
     final sessionStart = Duration(hours: start.hour, minutes: start.minute);
     final sessionEnd = Duration(hours: end.hour, minutes: end.minute);
     final weekday = Weekday.values[start.weekday - 1];
-    final ranges =
-        _weeklyRanges(availabilityBlocks)[weekday] ?? const <_ClockRange>[];
-    final fitsAvailability = ranges.any(
-      (range) => sessionStart >= range.start && sessionEnd <= range.end,
-    );
+    final schedule = _weeklyRanges(availabilityBlocks);
+    bool fitsAvailability = false;
+    for (final range in schedule[weekday]!) {
+      if (sessionStart >= range.start && sessionEnd <= range.end) {
+        fitsAvailability = true;
+        break;
+      }
+    }
     if (!fitsAvailability) {
       return 'This session is outside your availability.';
     }
-    if (existingSessions.any(
-      (session) =>
-          start.isBefore(session.endDateTime) &&
-          end.isAfter(session.startDateTime),
-    )) {
-      return 'Session overlaps with another booked session.';
+    for (final session in existingSessions) {
+      if (start.isBefore(session.endDateTime) &&
+          end.isAfter(session.startDateTime)) {
+        return 'Session overlaps with another booked session.';
+      }
     }
     if (newSession.durationMinutes >
         _remainingMinutes(assignment, existingSessions)) {

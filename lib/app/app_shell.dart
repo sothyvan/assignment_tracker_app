@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../model/assignment.dart';
+import '../model/study_session.dart';
 import '../screens/assignment_list_screen.dart';
 import '../screens/availability_screen.dart';
 import '../screens/study_plan_screen.dart';
@@ -47,9 +48,31 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
-  Future<void> _refreshAfter(Future<void> write) async {
-    await write;
+  Future<void> _addAssignment(Assignment assignment) async {
+    await _assignmentStore.add(assignment);
     _refresh();
+  }
+
+  Future<void> _updateAssignment(Assignment assignment) async {
+    await _assignmentStore.update(assignment);
+    _refresh();
+  }
+
+  Future<void> _deleteAssignment(int id) async {
+    await _assignmentStore.delete(id);
+    _refresh();
+  }
+
+  Future<void> _bookSession(StudySession session) async {
+    await _assignmentStore.bookSession(session, _availabilityStore.blocks);
+    _refresh();
+  }
+
+  void _showStudyPlan() {
+    setState(() => _selectedIndex = 2);
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Study session saved.')));
   }
 
   void _refresh() {
@@ -63,16 +86,8 @@ class _AppShellState extends State<AppShell> {
           assignment: assignment,
           blocks: _availabilityStore.blocks,
           sessions: _assignmentStore.sessions,
-          onBook: (session) => _refreshAfter(
-            _assignmentStore.bookSession(session, _availabilityStore.blocks),
-          ),
-          onBooked: () {
-            setState(() => _selectedIndex = 2);
-            Navigator.of(context).popUntil((route) => route.isFirst);
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Study session saved.')),
-            );
-          },
+          onBook: _bookSession,
+          onBooked: _showStudyPlan,
         ),
       ),
     );
@@ -111,10 +126,9 @@ class _AppShellState extends State<AppShell> {
       AssignmentListScreen(
         subjectStore: _subjectStore,
         assignments: _assignmentStore.assignments,
-        onAssignmentAdded: (item) => _refreshAfter(_assignmentStore.add(item)),
-        onAssignmentUpdated: (item) =>
-            _refreshAfter(_assignmentStore.update(item)),
-        onAssignmentDeleted: (id) => _refreshAfter(_assignmentStore.delete(id)),
+        onAssignmentAdded: _addAssignment,
+        onAssignmentUpdated: _updateAssignment,
+        onAssignmentDeleted: _deleteAssignment,
         onPlan: _openPlanning,
         onViewSessions: _viewSessions,
       ),
@@ -122,21 +136,22 @@ class _AppShellState extends State<AppShell> {
       _studyPlan(),
     ];
 
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 180);
-    return IndexedStack(
-      index: _selectedIndex,
-      children: [
-        for (var index = 0; index < pages.length; index++)
-          AnimatedOpacity(
-            duration: duration,
-            curve: Curves.easeOut,
-            opacity: index == _selectedIndex ? 1 : 0,
-            child: pages[index],
-          ),
-      ],
-    );
+    // Keep each tab alive so its filter and scroll position survive tab changes.
+    final tabs = <Widget>[];
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    for (int i = 0; i < pages.length; i++) {
+      tabs.add(
+        AnimatedOpacity(
+          opacity: i == _selectedIndex ? 1 : 0,
+          duration: reduceMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          child: pages[i],
+        ),
+      );
+    }
+    return IndexedStack(index: _selectedIndex, children: tabs);
   }
 
   @override
