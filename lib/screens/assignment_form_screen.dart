@@ -165,117 +165,7 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
           key: _formKey,
           child: Column(
             children: [
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                  children: [
-                    if (widget.requiredForPlanning) ...[
-                      const StatusMessageSection(
-                        title: 'Estimated effort needed for planning',
-                        message: 'Enter estimated effort to plan study time.',
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                    Text(
-                      'Title',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 6),
-                    TextFormField(
-                      controller: _titleController,
-                      validator: (value) =>
-                          value == null || value.trim().isEmpty
-                          ? 'Enter an assignment title.'
-                          : null,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Subject',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 6),
-                    DropdownButtonFormField<Subject>(
-                      initialValue: _subject,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        prefixIcon: Icon(Icons.book_outlined, size: 20),
-                      ),
-                      items: [
-                        for (final subject in widget.subjectStore.subjects)
-                          DropdownMenuItem(
-                            value: subject,
-                            child: Text(subject.name),
-                          ),
-                      ],
-                      onChanged: _deletingSubject
-                          ? null
-                          : (value) => setState(() => _subject = value),
-                      validator: (value) =>
-                          value == null ? 'Enter a subject name.' : null,
-                    ),
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      children: [
-                        TextButton(
-                          onPressed: _subject == null || _deletingSubject
-                              ? null
-                              : _deleteSubject,
-                          child: const Text('Delete subject'),
-                        ),
-                        TextButton(
-                          onPressed: _deletingSubject ? null : _addSubject,
-                          child: const Text('+ Add subject'),
-                        ),
-                      ],
-                    ),
-                    DateTimeField(
-                      label: 'Deadline',
-                      value: _deadline,
-                      pickerMode: DateTimePickerMode.dateTime,
-                      onChanged: (value) => setState(() {
-                        _deadline = value;
-                        _saveError = null;
-                      }),
-                      errorText: _submitted && _deadline == null
-                          ? 'Choose a deadline.'
-                          : null,
-                      displayValue: _deadline == null
-                          ? null
-                          : formatDueDate(_deadline!),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      widget.requiredForPlanning
-                          ? 'Estimated effort'
-                          : 'Estimated effort (optional)',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 6),
-                    DurationField(
-                      value: _effort,
-                      onChanged: (value) => setState(() {
-                        _effort = value;
-                        _saveError = null;
-                      }),
-                      allowClear: !widget.requiredForPlanning,
-                      errorText: _submitted && _missingRequiredEffort
-                          ? 'Enter estimated effort to plan study time.'
-                          : null,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Description (optional)',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 6),
-                    TextFormField(
-                      controller: _descriptionController,
-                      minLines: 1,
-                      maxLines: 3,
-                    ),
-                  ],
-                ),
-              ),
+              Expanded(child: _buildFields()),
               if (_saveError != null)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -299,4 +189,115 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
       ),
     ),
   );
+
+  String? _validateTitle(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Enter an assignment title.';
+    }
+    return null;
+  }
+
+  Widget _buildFields() {
+    final labelStyle = Theme.of(context).textTheme.titleSmall;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      children: [
+        if (widget.requiredForPlanning) ...[
+          const StatusMessageSection(
+            title: 'Estimated effort needed for planning',
+            message: 'Enter estimated effort to plan study time.',
+          ),
+          const SizedBox(height: 8),
+        ],
+        Text('Title', style: labelStyle),
+        const SizedBox(height: 6),
+        TextFormField(controller: _titleController, validator: _validateTitle),
+        const SizedBox(height: 16),
+        _buildSubjectSection(),
+        DateTimeField(
+          label: 'Deadline',
+          value: _deadline,
+          pickerMode: DateTimePickerMode.dateTime,
+          onChanged: (value) => setState(() {
+            _deadline = value;
+            _saveError = null;
+          }),
+          errorText: _submitted && _deadline == null
+              ? 'Choose a deadline.'
+              : null,
+          displayValue: _deadline == null ? null : formatDueDate(_deadline!),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          widget.requiredForPlanning
+              ? 'Estimated effort'
+              : 'Estimated effort (optional)',
+          style: labelStyle,
+        ),
+        const SizedBox(height: 6),
+        DurationField(
+          value: _effort,
+          onChanged: (value) => setState(() {
+            _effort = value;
+            _saveError = null;
+          }),
+          allowClear: !widget.requiredForPlanning,
+          errorText: _submitted && _missingRequiredEffort
+              ? 'Enter estimated effort to plan study time.'
+              : null,
+        ),
+        const SizedBox(height: 16),
+        Text('Description (optional)', style: labelStyle),
+        const SizedBox(height: 6),
+        TextFormField(
+          controller: _descriptionController,
+          minLines: 1,
+          maxLines: 3,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSubjectSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Subject', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 6),
+        DropdownButtonFormField<Subject>(
+          initialValue: _subject,
+          isExpanded: true,
+          decoration: const InputDecoration(
+            prefixIcon: Icon(Icons.book_outlined, size: 20),
+          ),
+          items: [
+            for (final subject in widget.subjectStore.subjects)
+              DropdownMenuItem(value: subject, child: Text(subject.name)),
+          ],
+          onChanged: _deletingSubject
+              ? null
+              : (value) => setState(() => _subject = value),
+          validator: (value) => value == null ? 'Enter a subject name.' : null,
+        ),
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              TextButton(
+                onPressed: _subject == null || _deletingSubject
+                    ? null
+                    : _deleteSubject,
+                child: const Text('Delete subject'),
+              ),
+              TextButton(
+                onPressed: _deletingSubject ? null : _addSubject,
+                child: const Text('+ Add subject'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }

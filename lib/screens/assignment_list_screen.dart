@@ -15,13 +15,13 @@ import 'assignment_form_screen.dart';
 
 enum AssignmentFilter { all, pending, completed }
 
-int _priorityRank(AssignmentPriority? priority) {
-  if (priority == AssignmentPriority.high) return 0;
-  if (priority == AssignmentPriority.medium) return 1;
-  if (priority == AssignmentPriority.low) return 2;
-  if (priority == AssignmentPriority.notSet) return 3;
-  return 4; // Completed assignments come last.
-}
+int _priorityRank(AssignmentPriority? priority) => switch (priority) {
+  AssignmentPriority.high => 0,
+  AssignmentPriority.medium => 1,
+  AssignmentPriority.low => 2,
+  AssignmentPriority.notSet => 3,
+  null => 4, // Completed assignments come last.
+};
 
 class AssignmentListScreen extends StatefulWidget {
   const AssignmentListScreen({
@@ -65,31 +65,25 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
         .showSnackBar(const SnackBar(content: Text('Assignment saved.')));
   }
 
-  bool _matchesFilter(Assignment assignment) {
-    if (_filter == AssignmentFilter.pending) {
-      return assignment.status == AssignmentStatus.pending;
-    }
-    if (_filter == AssignmentFilter.completed) {
-      return assignment.status == AssignmentStatus.completed;
-    }
-    return true;
-  }
+  bool _matchesFilter(Assignment assignment) => switch (_filter) {
+    AssignmentFilter.all => true,
+    AssignmentFilter.pending => assignment.status == AssignmentStatus.pending,
+    AssignmentFilter.completed =>
+      assignment.status == AssignmentStatus.completed,
+  };
 
   @override
   Widget build(BuildContext context) => PriorityClock(builder: _buildScreen);
 
   Widget _buildScreen(BuildContext context) {
     final now = DateTime.now();
-    final assignments = <Assignment>[];
+    final assignments = widget.assignments.where(_matchesFilter).toList();
     final priorities = <Assignment, AssignmentPriority?>{};
-    for (final assignment in widget.assignments) {
-      if (_matchesFilter(assignment)) {
-        assignments.add(assignment);
-        priorities[assignment] = _priorityService.calculatePriority(
-          assignment,
-          now: now,
-        );
-      }
+    for (final assignment in assignments) {
+      priorities[assignment] = _priorityService.calculatePriority(
+        assignment,
+        now: now,
+      );
     }
     assignments.sort((a, b) {
       final byPriority = _priorityRank(priorities[a])

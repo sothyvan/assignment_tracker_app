@@ -24,11 +24,12 @@ class AssignmentStore {
   List<Assignment> get assignments => List.unmodifiable(_assignments);
   List<StudySession> get sessions => List.unmodifiable(_sessions);
 
-  // Each iteration sees the latest saved assignments, including edits and deletions.
-  Iterable<Subject> get assignmentSubjects sync* {
-    for (final assignment in _assignments) {
-      yield assignment.subject;
-    }
+  List<Subject> getAssignmentSubjects() {
+    return _assignments.map((assignment) => assignment.subject).toList();
+  }
+
+  List<StudySession> sessionsExcept(StudySession session) {
+    return _sessions.where((saved) => !session.hasSameIdAs(saved)).toList();
   }
 
   Future<void> load() async {
@@ -81,7 +82,9 @@ class AssignmentStore {
 
   Future<void> update(Assignment assignment) {
     return _writes.enqueue(() {
-      final index = _assignments.indexWhere((item) => item.id == assignment.id);
+      final index = _assignments.indexWhere(
+        (saved) => saved.id == assignment.id,
+      );
       if (index == -1) throw StateError('Assignment no longer exists.');
 
       _validateAssignment(assignment);
@@ -95,22 +98,22 @@ class AssignmentStore {
       updated[index] = assignment;
 
       // Bookings must show the updated title and completion status too.
-      final sessions = _sessions.toList();
-      for (int i = 0; i < sessions.length; i++) {
-        if (sessions[i].assignment.id == assignment.id) {
-          sessions[i] = sessions[i].withAssignment(assignment);
+      final sessions = _sessions.map((session) {
+        if (session.assignment.id == assignment.id) {
+          return session.withAssignment(assignment);
         }
-      }
+        return session;
+      }).toList();
       return _persist(updated, sessions);
     });
   }
 
   Future<void> delete(int id) {
     return _writes.enqueue(() {
-      final assignments = _assignments.toList();
-      assignments.removeWhere((item) => item.id == id);
-      final sessions = _sessions.toList();
-      sessions.removeWhere((session) => session.assignment.id == id);
+      final assignments = _assignments.where((item) => item.id != id).toList();
+      final sessions = _sessions
+          .where((session) => session.assignment.id != id)
+          .toList();
       return _persist(assignments, sessions);
     });
   }
@@ -118,32 +121,37 @@ class AssignmentStore {
   Future<void> bookSession(
     StudySession session,
     List<AvailabilityBlock> blocks,
-  ) => _writes.enqueue(() {
-    final booking = _validateSession(session, blocks, _sessions);
-    return _persist(_assignments, [..._sessions, booking]);
-  });
+  ) {
+    return _writes.enqueue(() {
+      final booking = _validateSession(session, blocks, _sessions);
+      final updated = _sessions.toList();
+      updated.add(booking);
+      return _persist(_assignments, updated);
+    });
+  }
 
   Future<void> updateSession(
     StudySession session,
     List<AvailabilityBlock> blocks,
-  ) => _writes.enqueue(() {
-    final index = _sessions.indexWhere(session.hasSameIdAs);
-    if (index == -1) throw StateError('Study session no longer exists.');
+  ) {
+    return _writes.enqueue(() {
+      final index = _sessions.indexWhere(session.hasSameIdAs);
+      if (index == -1) throw StateError('Study session no longer exists.');
 
-    // Exclude the original booking so it cannot conflict with its replacement.
-    final sessions = _sessions.toList();
-    sessions.removeAt(index);
-    final updated = _validateSession(session, blocks, sessions);
-    sessions.insert(index, updated);
-    return _persist(_assignments, sessions);
-  });
+      // A booking cannot conflict with its own previous time.
+      final sessions = _sessions.toList();
+      sessions.removeAt(index);
+      final updated = _validateSession(session, blocks, sessions);
+      sessions.insert(index, updated);
+      return _persist(_assignments, sessions);
+    });
+  }
 
-  Future<void> deleteSession(StudySession session) => _writes.enqueue(
-    () => _persist(
-      _assignments,
-      _sessions.where((saved) => !session.hasSameIdAs(saved)).toList(),
-    ),
-  );
+  Future<void> deleteSession(StudySession session) {
+    return _writes.enqueue(() {
+      return _persist(_assignments, sessionsExcept(session));
+    });
+  }
 
   StudySession _validateSession(
     StudySession session,
@@ -151,7 +159,8 @@ class AssignmentStore {
     List<StudySession> existingSessions,
   ) {
     final current = _assignments.firstWhere(
-      (a) => a.id == session.assignment.id,
+      (saved) => saved.id == session.assignment.id,
+      orElse: () => throw StateError('Assignment no longer exists.'),
     );
     final booking = session.withAssignment(current);
     final error = StudyPlanningService().validateBooking(

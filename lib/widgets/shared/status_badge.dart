@@ -16,12 +16,11 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Color background = AppColors.pendingTint;
-    if (tone == StatusTone.completed) {
-      background = AppColors.completedTint;
-    } else if (tone == StatusTone.overdue) {
-      background = AppColors.overdueTint;
-    }
+    final background = switch (tone) {
+      StatusTone.neutral => AppColors.pendingTint,
+      StatusTone.completed => AppColors.completedTint,
+      StatusTone.overdue => AppColors.overdueTint,
+    };
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

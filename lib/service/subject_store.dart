@@ -9,7 +9,8 @@ class SubjectStore {
   final _preferences = SharedPreferencesAsync();
   static const _storageKey = 'assignment_tracker.subjects.v1';
   List<Subject> _subjects = [];
-  Iterable<Subject> _assignmentSubjects = const [];
+  // Read the latest subjects whenever an assignment is edited or deleted.
+  List<Subject> Function() _getAssignmentSubjects = () => [];
   final _writes = WriteQueue();
 
   List<Subject> get subjects => List.unmodifiable(_subjects);
@@ -24,8 +25,8 @@ class SubjectStore {
     return null;
   }
 
-  Future<void> load(Iterable<Subject> assignmentSubjects) async {
-    _assignmentSubjects = assignmentSubjects;
+  Future<void> load(List<Subject> Function() getAssignmentSubjects) async {
+    _getAssignmentSubjects = getAssignmentSubjects;
     final stored = await _preferences.getString(_storageKey);
     if (stored == null) {
       _subjects = [];
@@ -39,11 +40,10 @@ class SubjectStore {
 
     // Older assignments stored their subject inside the assignment record.
     final originalCount = _subjects.length;
-    for (final subject in assignmentSubjects) {
+    for (final subject in _getAssignmentSubjects()) {
       if (findByName(subject.name) != null) continue;
-      final id = _subjects.any((s) => s.id == subject.id)
-          ? _nextId()
-          : subject.id;
+      final idTaken = _subjects.any((saved) => saved.id == subject.id);
+      final id = idTaken ? _nextId() : subject.id;
       _subjects.add(Subject(id: id, name: subject.name.trim()));
     }
     if (originalCount != _subjects.length) {
@@ -59,33 +59,43 @@ class SubjectStore {
     return null;
   }
 
-  Future<Subject> add(String name) => _writes.enqueue(() async {
-    final error = validateName(name);
-    if (error != null) throw FormatException(error);
-    final subject = Subject(id: _nextId(), name: name.trim());
-    final updated = [..._subjects, subject];
-    await _persist(updated);
-    _subjects = updated;
-    return subject;
-  });
+  Future<Subject> add(String name) {
+    return _writes.enqueue(() async {
+      final error = validateName(name);
+      if (error != null) throw FormatException(error);
+      final subject = Subject(id: _nextId(), name: name.trim());
+      final updated = _subjects.toList();
+      updated.add(subject);
+      await _persist(updated);
+      _subjects = updated;
+      return subject;
+    });
+  }
 
   String? validateDelete(Subject subject) {
     // Legacy assignments can have a different ID for the same subject name.
     final key = _nameKey(subject.name);
-    if (_assignmentSubjects.any((saved) => _nameKey(saved.name) == key)) {
+    final linked = _getAssignmentSubjects().any(
+      (saved) => _nameKey(saved.name) == key,
+    );
+    if (linked) {
       return 'Change the subject on linked assignments before deleting it.';
     }
     return null;
   }
 
-  Future<void> delete(Subject subject) => _writes.enqueue(() async {
-    final error = validateDelete(subject);
-    if (error != null) throw FormatException(error);
-    final updated = [..._subjects];
-    if (!updated.remove(subject)) throw StateError('Subject no longer exists.');
-    await _persist(updated);
-    _subjects = updated;
-  });
+  Future<void> delete(Subject subject) {
+    return _writes.enqueue(() async {
+      final error = validateDelete(subject);
+      if (error != null) throw FormatException(error);
+      final updated = _subjects.toList();
+      if (!updated.remove(subject)) {
+        throw StateError('Subject no longer exists.');
+      }
+      await _persist(updated);
+      _subjects = updated;
+    });
+  }
 
   int _nextId() {
     int next = 1;

@@ -44,9 +44,7 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
     }
 
     // Release this session temporarily when calculating its replacement.
-    final otherSessions = widget.store.sessions
-        .where((saved) => !session.hasSameIdAs(saved))
-        .toList();
+    final otherSessions = widget.store.sessionsExcept(session);
     final capacity = StudyPlanningService().calculateCapacity(
       assignment: assignment,
       availabilityBlocks: widget.availabilityStore.blocks,
@@ -119,13 +117,10 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final ordered = <StudySession>[];
-    for (final session in widget.store.sessions) {
-      if (widget.assignmentId == null ||
-          session.assignment.id == widget.assignmentId) {
-        ordered.add(session);
-      }
-    }
+    final assignmentId = widget.assignmentId;
+    final ordered = widget.store.sessions.where((session) {
+      return assignmentId == null || session.assignment.id == assignmentId;
+    }).toList();
     ordered.sort((a, b) => a.startDateTime.compareTo(b.startDateTime));
 
     final days = <DateTime, List<StudySession>>{};
