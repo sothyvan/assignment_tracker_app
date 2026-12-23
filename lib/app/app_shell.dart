@@ -122,9 +122,7 @@ class _AppShellState extends State<AppShell> {
 
   Widget _buildBody(BuildContext context) {
     if (_isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: Colors.black),
-      );
+      return const Center(child: CircularProgressIndicator());
     }
     if (_loadError != null) {
       return Center(

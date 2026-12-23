@@ -15,7 +15,6 @@ ThemeData buildAppTheme() {
     borderSide: BorderSide(color: border),
   );
   return ThemeData(
-    useMaterial3: true,
     fontFamily: appFont,
     pageTransitionsTheme: PageTransitionsTheme(
       builders: {
@@ -27,15 +26,12 @@ ThemeData buildAppTheme() {
     ),
     colorScheme: const ColorScheme.light(
       primary: black,
-      onPrimary: Colors.white,
       primaryContainer: Color(0xFFE9E9E9),
       onPrimaryContainer: black,
       secondary: gray,
       onSecondary: Colors.white,
       secondaryContainer: Color(0xFFE9E9E9),
       onSecondaryContainer: black,
-      surface: Colors.white,
-      onSurface: black,
       onSurfaceVariant: gray,
       outline: border,
       outlineVariant: divider,
@@ -45,7 +41,6 @@ ThemeData buildAppTheme() {
       onErrorContainer: black,
       surfaceTint: Colors.transparent,
     ),
-    scaffoldBackgroundColor: Colors.white,
     dividerTheme: const DividerThemeData(color: divider, thickness: 1),
     iconTheme: const IconThemeData(color: black, size: 20),
     textTheme: const TextTheme(
@@ -68,7 +63,7 @@ ThemeData buildAppTheme() {
         fontSize: 20,
         fontWeight: FontWeight.w700,
       ),
-      shape: Border(bottom: BorderSide(color: divider, width: 1)),
+      shape: Border(bottom: BorderSide(color: divider)),
     ),
     cardTheme: const CardThemeData(
       color: Colors.white,
@@ -81,7 +76,6 @@ ThemeData buildAppTheme() {
       ),
     ),
     inputDecorationTheme: const InputDecorationTheme(
-      filled: false,
       contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 13),
       border: inputBorder,
       enabledBorder: inputBorder,
