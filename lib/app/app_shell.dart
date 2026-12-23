@@ -46,7 +46,7 @@ class _AppShellState extends State<AppShell> {
       await _availabilityStore.load();
       // Load subjects last because older assignments may need their subjects saved.
       collection = 'subjects';
-      await _subjectStore.load(_assignmentStore.assignmentSubjects);
+      await _subjectStore.load(_assignmentStore.getAssignmentSubjects);
     } catch (error) {
       final invalid =
           error is FormatException ||

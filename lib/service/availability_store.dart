@@ -19,10 +19,7 @@ class AvailabilityStore {
   List<AvailabilityBlock> get blocks => List.unmodifiable(_blocks);
 
   List<AvailabilityBlock> blocksFor(Weekday day) {
-    final result = <AvailabilityBlock>[];
-    for (final block in _blocks) {
-      if (block.dayOfWeek == day) result.add(block);
-    }
+    final result = _blocks.where((block) => block.dayOfWeek == day).toList();
     result.sort((a, b) => a.startTime.compareTo(b.startTime));
     return result;
   }
@@ -60,32 +57,42 @@ class AvailabilityStore {
     required Weekday day,
     required Duration start,
     required Duration end,
-  }) => _writes.enqueue(() {
-    _validateTimes(start, end);
-    for (final block in _blocks) {
-      if (block.id == id || block.dayOfWeek != day) continue;
-      if (start < block.endTime && block.startTime < end) {
+  }) {
+    return _writes.enqueue(() {
+      _validateTimes(start, end);
+      if (id != null && !_blocks.any((block) => block.id == id)) {
+        throw StateError('This availability block no longer exists.');
+      }
+      final updated = _withoutBlock(id);
+      final overlaps = updated.any(
+        (block) =>
+            block.dayOfWeek == day &&
+            start < block.endTime &&
+            block.startTime < end,
+      );
+      if (overlaps) {
         throw const FormatException('This block overlaps an existing block.');
       }
-    }
-    if (id != null && !_blocks.any((block) => block.id == id)) {
-      throw StateError('This availability block no longer exists.');
-    }
-    final saved = AvailabilityBlock(
-      id: id ?? _nextId(),
-      dayOfWeek: day,
-      startTime: start,
-      endTime: end,
-    );
-    final updated = _blocks.toList();
-    updated.removeWhere((block) => block.id == id);
-    updated.add(saved);
-    return _persist(updated);
-  });
+      final saved = AvailabilityBlock(
+        id: id ?? _nextId(),
+        dayOfWeek: day,
+        startTime: start,
+        endTime: end,
+      );
+      updated.add(saved);
+      return _persist(updated);
+    });
+  }
 
-  Future<void> delete(int id) => _writes.enqueue(
-    () => _persist(_blocks.where((block) => block.id != id).toList()),
-  );
+  List<AvailabilityBlock> _withoutBlock(int? id) {
+    return _blocks.where((block) => block.id != id).toList();
+  }
+
+  Future<void> delete(int id) {
+    return _writes.enqueue(() {
+      return _persist(_withoutBlock(id));
+    });
+  }
 
   int _nextId() {
     int next = 1;

@@ -32,6 +32,23 @@ void main() {
     });
   }
 
+  test(
+    'due in 25 hours, raising effort from 30 to 60 minutes makes priority High',
+    () {
+      assignment.deadline = now.add(const Duration(hours: 25));
+      assignment.estimatedEffort = 0.5;
+      expect(
+        service.calculatePriority(assignment, now: now),
+        AssignmentPriority.medium,
+      );
+      assignment.estimatedEffort = 1;
+      expect(
+        service.calculatePriority(assignment, now: now),
+        AssignmentPriority.high,
+      );
+    },
+  );
+
   test('overdue takes precedence over missing effort until completion', () {
     assignment.estimatedEffort = null;
     final before = now.subtract(const Duration(minutes: 1));

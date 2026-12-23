@@ -224,7 +224,7 @@ void main() {
       await first;
       await second;
       final restored = SubjectStore();
-      await restored.load([]);
+      await restored.load(() => []);
       expect(restored.subjects.map((subject) => subject.name), [
         'Math',
         'History',

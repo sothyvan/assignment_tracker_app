@@ -41,7 +41,7 @@ lib/
 ├── screens/   # Screen-level UI
 ├── service/   # Business rules and operations
 └── widgets/   # Shared UI components
-test/          # Service tests
+test/          # App flows, storage recovery and service tests
 ```
 
 ## Run the app

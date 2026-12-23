@@ -212,7 +212,7 @@ void main() {
 
     Future<void> checkEmpty() async {
       await assignments.load();
-      await subjects.load(assignments.assignmentSubjects);
+      await subjects.load(assignments.getAssignmentSubjects);
       await availability.load();
       expect(assignments.assignments, isEmpty);
       expect(assignments.sessions, isEmpty);
@@ -245,7 +245,7 @@ void main() {
     'subject deletion tracks saved assignments and survives reload',
     () async {
       final store = AssignmentStore(subjects);
-      await subjects.load(store.assignmentSubjects);
+      await subjects.load(store.getAssignmentSubjects);
       await subjects.add('History');
       await subjects.add('Literature');
       final geography = await subjects.add('Geography');
@@ -263,7 +263,7 @@ void main() {
       await subjects.delete(geography);
       await subjects.delete(subjects.findByName('Literature')!);
       final restored = SubjectStore();
-      await restored.load(store.assignmentSubjects);
+      await restored.load(store.getAssignmentSubjects);
       expect(restored.findByName('Geography'), isNull);
       expect(restored.findByName('Literature'), isNull);
       expect(restored.findByName('History'), isNotNull);
@@ -287,7 +287,7 @@ void main() {
     expect(store.assignments.single.title, 'Field report');
     expect(store.sessions, isEmpty);
     await subjects.add('History'); // The legacy record also uses ID 1.
-    await subjects.load(store.assignments.map((a) => a.subject));
+    await subjects.load(store.getAssignmentSubjects);
     expect(subjects.findByName('ecology')?.id, isNot(1));
     await expectLater(subjects.add('  ECOLOGY '), throwsFormatException);
     await expectLater(subjects.add(' '), throwsFormatException);
@@ -296,7 +296,7 @@ void main() {
     await store.load();
     expect(store.assignments, isEmpty);
     final restored = SubjectStore();
-    await restored.load([]);
+    await restored.load(store.getAssignmentSubjects);
     expect(restored.findByName('physics')?.name, 'Physics');
     expect(restored.findByName('Physics')?.id, physics.id);
     expect(restored.findByName('Ecology'), isNotNull);

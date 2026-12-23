@@ -57,9 +57,11 @@ class _StudySessionFormScreenState extends State<StudySessionFormScreen> {
     _end = suggested.isBefore(window.end) ? suggested : window.end;
   }
 
-  Iterable<StudyWindow> get _windowsForDate => widget.capacity.windows.where(
-    (window) => DateUtils.isSameDay(window.start, _date),
-  );
+  List<StudyWindow> _windowsForDate() {
+    return widget.capacity.windows
+        .where((window) => DateUtils.isSameDay(window.start, _date))
+        .toList();
+  }
 
   void _selectDate(DateTime? date) {
     if (date == null || DateUtils.isSameDay(date, _date)) return;
@@ -68,8 +70,10 @@ class _StudySessionFormScreenState extends State<StudySessionFormScreen> {
       _date = date;
       _end = endsAtMidnight ? _endOfDay : _onDate(_end);
       _error = null;
-      final first = _windowsForDate.firstOrNull;
-      if (first != null) _suggestTimes(first);
+      final windows = _windowsForDate();
+      if (windows.isNotEmpty) {
+        _suggestTimes(windows.first);
+      }
     });
   }
 
@@ -110,15 +114,22 @@ class _StudySessionFormScreenState extends State<StudySessionFormScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final windows = _windowsForDate.toList();
+  String _availabilityHint() {
+    final windows = _windowsForDate();
+    if (windows.isEmpty) {
+      return 'No free time on this date before the deadline.';
+    }
+
     final ranges = windows.map(
       (window) => formatTimeRange(context, window.start, window.end),
     );
-    final hint = windows.isEmpty
-        ? 'No free time on this date before the deadline.'
-        : 'Available ${formatDueDate(_date, includeTime: false)}: ${ranges.join(', ')}.';
+    final date = formatDueDate(_date, includeTime: false);
+    return 'Available $date: ${ranges.join(', ')}.';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hint = _availabilityHint();
     return PopScope(
       canPop: !_saving,
       child: Scaffold(
@@ -146,34 +157,7 @@ class _StudySessionFormScreenState extends State<StudySessionFormScreen> {
                       onChanged: _selectDate,
                     ),
                     const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: DateTimeField(
-                            label: 'Start time',
-                            value: _start,
-                            pickerMode: DateTimePickerMode.time,
-                            onChanged: (value) => setState(() {
-                              _start = value ?? _start;
-                              _error = null;
-                            }),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: DateTimeField(
-                            label: 'End time',
-                            value: _end,
-                            endOfDay: _endOfDay,
-                            pickerMode: DateTimePickerMode.time,
-                            onChanged: (value) => setState(() {
-                              _end = value ?? _end;
-                              _error = null;
-                            }),
-                          ),
-                        ),
-                      ],
-                    ),
+                    _buildTimeFields(),
                     const SizedBox(height: 12),
                     if (_error != null)
                       StatusMessageSection(title: _error!, message: hint)
@@ -191,6 +175,37 @@ class _StudySessionFormScreenState extends State<StudySessionFormScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildTimeFields() {
+    return Row(
+      children: [
+        Expanded(
+          child: DateTimeField(
+            label: 'Start time',
+            value: _start,
+            pickerMode: DateTimePickerMode.time,
+            onChanged: (value) => setState(() {
+              _start = value ?? _start;
+              _error = null;
+            }),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: DateTimeField(
+            label: 'End time',
+            value: _end,
+            endOfDay: _endOfDay,
+            pickerMode: DateTimePickerMode.time,
+            onChanged: (value) => setState(() {
+              _end = value ?? _end;
+              _error = null;
+            }),
+          ),
+        ),
+      ],
     );
   }
 }
