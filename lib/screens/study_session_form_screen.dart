@@ -64,12 +64,16 @@ class _StudySessionFormScreenState extends State<StudySessionFormScreen> {
   void _selectDate(DateTime? date) {
     if (date == null || DateUtils.isSameDay(date, _date)) return;
     setState(() {
+      final endsAtMidnight = _end == _endOfDay;
       _date = date;
+      _end = endsAtMidnight ? _endOfDay : _onDate(_end);
       _error = null;
       final first = _windowsForDate.firstOrNull;
       if (first != null) _suggestTimes(first);
     });
   }
+
+  DateTime get _endOfDay => DateTime(_date.year, _date.month, _date.day + 1);
 
   DateTime _onDate(DateTime time) =>
       DateTime(_date.year, _date.month, _date.day, time.hour, time.minute);
@@ -84,7 +88,7 @@ class _StudySessionFormScreenState extends State<StudySessionFormScreen> {
       id: widget.initialSession?.id ?? DateTime.now().microsecondsSinceEpoch,
       assignment: widget.assignment,
       startDateTime: _onDate(_start),
-      endDateTime: _onDate(_end),
+      endDateTime: _end,
     );
     try {
       await widget.onBook(session);
@@ -160,6 +164,7 @@ class _StudySessionFormScreenState extends State<StudySessionFormScreen> {
                           child: DateTimeField(
                             label: 'End time',
                             value: _end,
+                            endOfDay: _endOfDay,
                             pickerMode: DateTimePickerMode.time,
                             onChanged: (value) => setState(() {
                               _end = value ?? _end;

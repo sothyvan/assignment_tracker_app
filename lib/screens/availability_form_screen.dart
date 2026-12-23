@@ -19,6 +19,7 @@ class _AvailabilityFormScreenState extends State<AvailabilityFormScreen> {
   late Weekday _day;
   DateTime? _start;
   DateTime? _end;
+  final _endOfDay = DateTime(2000, 1, 2);
   String? _error;
   bool _saving = false;
 
@@ -58,7 +59,10 @@ class _AvailabilityFormScreenState extends State<AvailabilityFormScreen> {
       _error = null;
     });
     try {
-      await widget.onSave(_day, _clockTime(start), _clockTime(end));
+      final endTime = end == _endOfDay
+          ? const Duration(days: 1)
+          : _clockTime(end);
+      await widget.onSave(_day, _clockTime(start), endTime);
       if (mounted && ModalRoute.of(context)?.isCurrent == true) {
         Navigator.of(context).pop();
       }
@@ -119,6 +123,7 @@ class _AvailabilityFormScreenState extends State<AvailabilityFormScreen> {
                       child: DateTimeField(
                         label: 'End time',
                         value: _end,
+                        endOfDay: _endOfDay,
                         pickerMode: DateTimePickerMode.time,
                         onChanged: (value) => _change(() => _end = value),
                       ),

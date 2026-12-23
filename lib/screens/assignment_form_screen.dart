@@ -16,11 +16,13 @@ class AssignmentFormScreen extends StatefulWidget {
   const AssignmentFormScreen({
     super.key,
     required this.subjectStore,
+    required this.onSave,
     this.item,
     this.requiredForPlanning = false,
   });
 
   final Assignment? item;
+  final Future<void> Function(Assignment) onSave;
   final SubjectStore subjectStore;
   final bool requiredForPlanning;
 
@@ -35,6 +37,8 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
   Subject? _subject;
   DateTime? _deadline;
   Duration? _effort;
+  String? _saveError;
+  bool _saving = false;
   bool _submitted = false;
   bool _deletingSubject = false;
 
@@ -64,8 +68,12 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
     super.dispose();
   }
 
-  void _save() {
-    setState(() => _submitted = true);
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() {
+      _submitted = true;
+      _saveError = null;
+    });
     final valid = _formKey.currentState!.validate();
     if (!valid || _deadline == null || _subject == null) return;
     if (_missingRequiredEffort) return;
@@ -83,7 +91,18 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
           : effortMinutes / Duration.minutesPerHour,
       status: widget.item?.status ?? AssignmentStatus.pending,
     );
-    Navigator.of(context).pop(assignment);
+    setState(() => _saving = true);
+    try {
+      await widget.onSave(assignment);
+      if (mounted) Navigator.of(context).pop(assignment);
+    } catch (error) {
+      if (!mounted) return;
+      _saveError = error is FormatException
+          ? error.message
+          : 'Could not save the assignment. Please try again.';
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   Future<void> _addSubject() async {
@@ -136,116 +155,145 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Assignment Form')),
-    body: Form(
-      key: _formKey,
-      child: Column(
-        children: [
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-              children: [
-                if (widget.requiredForPlanning) ...[
-                  const StatusMessageSection(
-                    title: 'Estimated effort needed for planning',
-                    message: 'Enter estimated effort to plan study time.',
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                Text('Title', style: Theme.of(context).textTheme.titleSmall),
-                const SizedBox(height: 6),
-                TextFormField(
-                  controller: _titleController,
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Enter an assignment title.'
-                      : null,
-                ),
-                const SizedBox(height: 16),
-                Text('Subject', style: Theme.of(context).textTheme.titleSmall),
-                const SizedBox(height: 6),
-                DropdownButtonFormField<Subject>(
-                  initialValue: _subject,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.book_outlined, size: 20),
-                  ),
-                  items: [
-                    for (final subject in widget.subjectStore.subjects)
-                      DropdownMenuItem(
-                        value: subject,
-                        child: Text(subject.name),
-                      ),
-                  ],
-                  onChanged: _deletingSubject
-                      ? null
-                      : (value) => setState(() => _subject = value),
-                  validator: (value) =>
-                      value == null ? 'Enter a subject name.' : null,
-                ),
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_saving,
+    child: Scaffold(
+      appBar: AppBar(title: const Text('Assignment Form')),
+      body: AbsorbPointer(
+        absorbing: _saving,
+        child: Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                   children: [
-                    TextButton(
-                      onPressed: _subject == null || _deletingSubject
-                          ? null
-                          : _deleteSubject,
-                      child: const Text('Delete subject'),
+                    if (widget.requiredForPlanning) ...[
+                      const StatusMessageSection(
+                        title: 'Estimated effort needed for planning',
+                        message: 'Enter estimated effort to plan study time.',
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    Text(
+                      'Title',
+                      style: Theme.of(context).textTheme.titleSmall,
                     ),
-                    TextButton(
-                      onPressed: _deletingSubject ? null : _addSubject,
-                      child: const Text('+ Add subject'),
+                    const SizedBox(height: 6),
+                    TextFormField(
+                      controller: _titleController,
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'Enter an assignment title.'
+                          : null,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Subject',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 6),
+                    DropdownButtonFormField<Subject>(
+                      initialValue: _subject,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.book_outlined, size: 20),
+                      ),
+                      items: [
+                        for (final subject in widget.subjectStore.subjects)
+                          DropdownMenuItem(
+                            value: subject,
+                            child: Text(subject.name),
+                          ),
+                      ],
+                      onChanged: _deletingSubject
+                          ? null
+                          : (value) => setState(() => _subject = value),
+                      validator: (value) =>
+                          value == null ? 'Enter a subject name.' : null,
+                    ),
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      children: [
+                        TextButton(
+                          onPressed: _subject == null || _deletingSubject
+                              ? null
+                              : _deleteSubject,
+                          child: const Text('Delete subject'),
+                        ),
+                        TextButton(
+                          onPressed: _deletingSubject ? null : _addSubject,
+                          child: const Text('+ Add subject'),
+                        ),
+                      ],
+                    ),
+                    DateTimeField(
+                      label: 'Deadline',
+                      value: _deadline,
+                      pickerMode: DateTimePickerMode.dateTime,
+                      onChanged: (value) => setState(() {
+                        _deadline = value;
+                        _saveError = null;
+                      }),
+                      errorText: _submitted && _deadline == null
+                          ? 'Choose a deadline.'
+                          : null,
+                      displayValue: _deadline == null
+                          ? null
+                          : formatDueDate(_deadline!),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      widget.requiredForPlanning
+                          ? 'Estimated effort'
+                          : 'Estimated effort (optional)',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 6),
+                    DurationField(
+                      value: _effort,
+                      onChanged: (value) => setState(() {
+                        _effort = value;
+                        _saveError = null;
+                      }),
+                      allowClear: !widget.requiredForPlanning,
+                      errorText: _submitted && _missingRequiredEffort
+                          ? 'Enter estimated effort to plan study time.'
+                          : null,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Description (optional)',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 6),
+                    TextFormField(
+                      controller: _descriptionController,
+                      minLines: 1,
+                      maxLines: 3,
                     ),
                   ],
                 ),
-                DateTimeField(
-                  label: 'Deadline',
-                  value: _deadline,
-                  pickerMode: DateTimePickerMode.dateTime,
-                  onChanged: (value) => setState(() => _deadline = value),
-                  errorText: _submitted && _deadline == null
-                      ? 'Choose a deadline.'
-                      : null,
-                  displayValue: _deadline == null
-                      ? null
-                      : formatDueDate(_deadline!),
+              ),
+              if (_saveError != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(
+                    _saveError!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  widget.requiredForPlanning
-                      ? 'Estimated effort'
-                      : 'Estimated effort (optional)',
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                const SizedBox(height: 6),
-                DurationField(
-                  value: _effort,
-                  onChanged: (value) => setState(() => _effort = value),
-                  allowClear: !widget.requiredForPlanning,
-                  errorText: _submitted && _missingRequiredEffort
-                      ? 'Enter estimated effort to plan study time.'
-                      : null,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Description (optional)',
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                const SizedBox(height: 6),
-                TextFormField(
-                  controller: _descriptionController,
-                  minLines: 1,
-                  maxLines: 3,
-                ),
-              ],
-            ),
+              FormActionBar(
+                saveLabel: 'Save',
+                onSave: _deletingSubject ? null : _save,
+                onCancel: () => Navigator.of(context).pop(),
+              ),
+            ],
           ),
-          FormActionBar(
-            saveLabel: 'Save',
-            onSave: _deletingSubject ? null : _save,
-            onCancel: () => Navigator.of(context).pop(),
-          ),
-        ],
+        ),
       ),
     ),
   );

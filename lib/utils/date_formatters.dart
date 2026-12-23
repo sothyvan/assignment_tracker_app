@@ -18,7 +18,10 @@ const _months = [
 
 String formatTimeRange(BuildContext context, DateTime start, DateTime end) {
   final from = TimeOfDay.fromDateTime(start).format(context);
-  final to = TimeOfDay.fromDateTime(end).format(context);
+  final midnight = DateTime(start.year, start.month, start.day + 1);
+  final to = end == midnight
+      ? '24:00'
+      : TimeOfDay.fromDateTime(end).format(context);
   return '$from – $to';
 }
 

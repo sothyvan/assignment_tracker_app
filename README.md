@@ -16,7 +16,13 @@ The UI follows the Milestone 3 wireframe layouts with black text and primary con
 
 Assignments are stored locally using `shared_preferences`. New installations start with no assignments, subjects, availability blocks or study sessions. Tap **Add** and then **+ Add subject** to create your first assignment. Previously saved data, including samples from older versions, stays on the device until you delete it. Adding, editing, marking completed, reopening as pending, and deleting an assignment all persist across app restarts. Assignment form validation covers the required title, subject, and deadline. Weekly Availability saves recurring blocks locally, groups them by weekday, and allows adjacent time ranges while rejecting overlaps on the same day.
 
+Assignment priority and overdue labels refresh at each minute boundary and when the app resumes. Past deadlines are allowed. Estimated effort is optional and must be at least one minute when entered.
+
+For availability and study sessions, choose **End of day (24:00)** in the end-time picker to finish at midnight. The ordinary 00:00 time means the beginning of the selected day. A session can end at midnight but cannot continue into the next day.
+
 Use **Plan Study Time** on a pending assignment to compare its remaining effort with unbooked time before the deadline. **Book a session** suggests the earliest available slot, up to 60 minutes. You can adjust the date and times before saving. The Study Plan groups saved sessions by date and allows sessions to be edited or deleted. Edited sessions follow the same booking rules, and deleted sessions free their booked time. Deleting an assignment also removes its sessions.
+
+When editing an assignment, keep its estimate at least as long as the total time already booked and its deadline at or after the last session ends. You can change or delete weekly availability as long as it still covers ongoing and future bookings. If a change conflicts, move or delete the affected sessions in **Study Plan** first.
 
 Use **+ Add subject** on the Assignment Form to save a custom subject locally. It is selected immediately and stays available even if you cancel or later delete the assignment.
 

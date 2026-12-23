@@ -3,9 +3,14 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../model/availability_block.dart';
+import 'assignment_store.dart';
+import 'study_planning_service.dart';
 import 'write_queue.dart';
 
 class AvailabilityStore {
+  AvailabilityStore(this.assignments);
+
+  final AssignmentStore assignments;
   final _preferences = SharedPreferencesAsync();
   static const _key = 'assignment_tracker.availability.v1';
   List<AvailabilityBlock> _blocks = [];
@@ -39,6 +44,13 @@ class AvailabilityStore {
     required Duration start,
     required Duration end,
   }) => _writes.enqueue(() {
+    if (start < Duration.zero || end > const Duration(days: 1)) {
+      throw const FormatException('Choose times between 00:00 and 24:00.');
+    }
+    if (start.inMicroseconds % Duration.microsecondsPerMinute != 0 ||
+        end.inMicroseconds % Duration.microsecondsPerMinute != 0) {
+      throw const FormatException('Use whole minutes for availability.');
+    }
     if (start >= end) {
       throw const FormatException('Start time must be earlier than end time.');
     }
@@ -76,6 +88,12 @@ class AvailabilityStore {
   }
 
   Future<void> _persist(List<AvailabilityBlock> updated) async {
+    final conflict = StudyPlanningService().availabilityConflict(
+      _blocks,
+      updated,
+      assignments.sessions,
+    );
+    if (conflict != null) throw FormatException(conflict);
     await _preferences.setString(_key, jsonEncode(updated));
     _blocks = updated;
   }

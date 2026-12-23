@@ -7,6 +7,7 @@ import '../service/priority_service.dart';
 import '../service/subject_store.dart';
 import '../utils/date_formatters.dart';
 import '../widgets/shared/priority_badge.dart';
+import '../widgets/shared/priority_clock.dart';
 import '../widgets/shared/status_badge.dart';
 import '../widgets/shared/wireframe_add_button.dart';
 import 'assignment_details_screen.dart';
@@ -53,13 +54,13 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
   Future<void> _openAddForm() async {
     final assignment = await Navigator.of(context).push<Assignment>(
       MaterialPageRoute<Assignment>(
-        builder: (_) => AssignmentFormScreen(subjectStore: widget.subjectStore),
+        builder: (_) => AssignmentFormScreen(
+          subjectStore: widget.subjectStore,
+          onSave: widget.onAssignmentAdded,
+        ),
       ),
     );
-    if (assignment == null) return;
-
-    await widget.onAssignmentAdded(assignment);
-    if (!mounted) return;
+    if (assignment == null || !mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('Assignment saved.')));
   }
@@ -75,7 +76,9 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PriorityClock(builder: _buildScreen);
+
+  Widget _buildScreen(BuildContext context) {
     final now = DateTime.now();
     final assignments = <Assignment>[];
     final priorities = <Assignment, AssignmentPriority?>{};
@@ -223,7 +226,9 @@ class _AssignmentTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PriorityClock(builder: _buildScreen);
+
+  Widget _buildScreen(BuildContext context) {
     final isCompleted = assignment.status == AssignmentStatus.completed;
     final theme = Theme.of(context);
 

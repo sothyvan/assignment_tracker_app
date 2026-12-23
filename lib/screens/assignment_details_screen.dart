@@ -7,6 +7,7 @@ import '../service/subject_store.dart';
 import '../utils/date_formatters.dart';
 import '../widgets/shared/confirm_delete_dialog.dart';
 import '../widgets/shared/priority_badge.dart';
+import '../widgets/shared/priority_clock.dart';
 import '../widgets/shared/status_badge.dart';
 import 'assignment_form_screen.dart';
 
@@ -88,18 +89,17 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
         builder: (_) => AssignmentFormScreen(
           subjectStore: widget.subjectStore,
           item: item,
+          onSave: widget.onUpdate,
           requiredForPlanning: requiredForPlanning,
         ),
       ),
     );
     if (updated == null || !mounted) return;
-    if (await _persist(() => widget.onUpdate(updated)) && mounted) {
-      if (requiredForPlanning) {
-        setState(() => item = updated);
-        widget.onPlan(updated);
-      } else {
-        Navigator.of(context).pop();
-      }
+    if (requiredForPlanning) {
+      setState(() => item = updated);
+      widget.onPlan(updated);
+    } else {
+      Navigator.of(context).pop();
     }
   }
 
@@ -112,9 +112,12 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PriorityClock(builder: _buildScreen);
+
+  Widget _buildScreen(BuildContext context) {
     final priorityService = PriorityService();
-    final priority = priorityService.calculatePriority(item);
+    final now = DateTime.now();
+    final priority = priorityService.calculatePriority(item, now: now);
     final isCompleted = item.status == AssignmentStatus.completed;
 
     return Scaffold(
@@ -176,7 +179,7 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
                       : PriorityBadge(priority: priority, shortLabel: true),
                   Icons.flag_outlined,
                 ),
-                if (priorityService.isOverdue(item))
+                if (priorityService.isOverdue(item, now: now))
                   _detail(
                     context,
                     'Overdue',
