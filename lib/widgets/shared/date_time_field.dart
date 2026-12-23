@@ -12,7 +12,6 @@ class DateTimeField extends StatelessWidget {
     required this.value,
     required this.pickerMode,
     required this.onChanged,
-    this.useTimeWheel = false,
     this.errorText,
     this.displayValue,
   });
@@ -21,7 +20,6 @@ class DateTimeField extends StatelessWidget {
   final DateTime? value;
   final DateTimePickerMode pickerMode;
   final ValueChanged<DateTime?> onChanged;
-  final bool useTimeWheel;
   final String? errorText;
   final String? displayValue;
 
@@ -45,12 +43,7 @@ class DateTimeField extends StatelessWidget {
       );
     }
     if (pickerMode != DateTimePickerMode.date) {
-      final time = useTimeWheel
-          ? await _pickWheelTime(context, selected)
-          : await showTimePicker(
-              context: context,
-              initialTime: TimeOfDay.fromDateTime(selected),
-            );
+      final time = await _pickWheelTime(context, selected);
       if (!context.mounted || time == null) return;
       selected = DateTime(
         selected.year,
@@ -130,21 +123,19 @@ class DateTimeField extends StatelessWidget {
     );
   }
 
+  String _displayText(BuildContext context) {
+    final selected = value;
+    if (selected == null) return '';
+    final time = TimeOfDay.fromDateTime(selected).format(context);
+    if (pickerMode == DateTimePickerMode.time) return time;
+    final date = MaterialLocalizations.of(context).formatMediumDate(selected);
+    if (pickerMode == DateTimePickerMode.date) return date;
+    return '$date $time';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final formattedText = value == null
-        ? ''
-        : switch (pickerMode) {
-            DateTimePickerMode.date => MaterialLocalizations.of(
-              context,
-            ).formatMediumDate(value!),
-            DateTimePickerMode.time => TimeOfDay.fromDateTime(
-              value!,
-            ).format(context),
-            DateTimePickerMode.dateTime =>
-              '${MaterialLocalizations.of(context).formatMediumDate(value!)} ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(value!))}',
-          };
-    final text = displayValue ?? formattedText;
+    final text = displayValue ?? _displayText(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

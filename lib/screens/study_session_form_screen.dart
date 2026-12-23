@@ -149,7 +149,6 @@ class _StudySessionFormScreenState extends State<StudySessionFormScreen> {
                             label: 'Start time',
                             value: _start,
                             pickerMode: DateTimePickerMode.time,
-                            useTimeWheel: true,
                             onChanged: (value) => setState(() {
                               _start = value ?? _start;
                               _error = null;
@@ -162,7 +161,6 @@ class _StudySessionFormScreenState extends State<StudySessionFormScreen> {
                             label: 'End time',
                             value: _end,
                             pickerMode: DateTimePickerMode.time,
-                            useTimeWheel: true,
                             onChanged: (value) => setState(() {
                               _end = value ?? _end;
                               _error = null;

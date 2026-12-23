@@ -7,7 +7,7 @@ import 'package:assignment_tracker_app/service/study_planning_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  final planner = StudyplanningService();
+  final planner = StudyPlanningService();
   DateTime monday(int hour, [int minute = 0]) =>
       DateTime(2030, 1, 7, hour, minute);
   AvailabilityBlock block(int start, int end) => AvailabilityBlock(
@@ -55,11 +55,30 @@ void main() {
     );
     expect(result.remainingMinutes, 90);
     expect(result.freeMinutes, 119);
-    expect(result.windows, [
-      (start: monday(9, 1), end: monday(10)),
-      (start: monday(10, 30), end: monday(11)),
-      (start: DateTime(2030, 1, 14, 9), end: DateTime(2030, 1, 14, 9, 30)),
-    ]);
+    expect(result.windows, hasLength(3));
+    expect(result.windows[0].start, monday(9, 1));
+    expect(result.windows[0].end, monday(10));
+    expect(result.windows[1].start, monday(10, 30));
+    expect(result.windows[1].end, monday(11));
+    expect(result.windows[2].start, DateTime(2030, 1, 14, 9));
+    expect(result.windows[2].end, DateTime(2030, 1, 14, 9, 30));
+  });
+
+  test('two bookings leave one free hour and a one-hour shortfall', () {
+    essay.estimatedEffort = 3;
+    final capacity = planner.calculateCapacity(
+      assignment: essay,
+      availabilityBlocks: [block(9, 12)],
+      existingSessions: [
+        session(monday(10), monday(11), assignment(2)),
+        session(monday(9), monday(10)),
+      ],
+      now: monday(8),
+    );
+    expect(capacity.remainingMinutes, 120);
+    expect(capacity.freeMinutes, 60);
+    expect(capacity.windows.single.start, monday(11));
+    expect(capacity.windows.single.end, monday(12));
   });
 
   test('back-to-back blocks provide continuous time, a gap splits it', () {

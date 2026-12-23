@@ -29,7 +29,7 @@ class StudyPlanningScreen extends StatefulWidget {
 }
 
 class _StudyPlanningScreenState extends State<StudyPlanningScreen> {
-  StudyCapacity _capacity() => StudyplanningService().calculateCapacity(
+  StudyCapacity _capacity() => StudyPlanningService().calculateCapacity(
     assignment: widget.assignment,
     availabilityBlocks: widget.blocks,
     existingSessions: widget.sessions,
@@ -64,15 +64,20 @@ class _StudyPlanningScreenState extends State<StudyPlanningScreen> {
     final freeMinutes = capacity.freeMinutes;
     final effortMinutes = capacity.remainingMinutes;
     final enoughTime = freeMinutes >= effortMinutes;
-    final message = switch (effortMinutes) {
-      0 => 'All estimated study time is booked.',
-      _ when enoughTime =>
-        'Your remaining study time fits. You have ${freeMinutes - effortMinutes} extra minutes available.',
-      _ when freeMinutes == 0 =>
-        'You are $effortMinutes minutes short. No free time is available before the deadline.',
-      _ =>
-        'You are ${effortMinutes - freeMinutes} minutes short. You can still book time that fits.',
-    };
+    String message;
+    if (effortMinutes == 0) {
+      message = 'All estimated study time is booked.';
+    } else if (enoughTime) {
+      message =
+          'Your remaining study time fits. You have ${freeMinutes - effortMinutes} extra minutes available.';
+    } else if (freeMinutes == 0) {
+      message =
+          'You are $effortMinutes minutes short. No free time is available before the deadline.';
+    } else {
+      message =
+          'You are ${effortMinutes - freeMinutes} minutes short. You can still book time that fits.';
+    }
+
     return Scaffold(
       appBar: AppBar(title: const Text('Study Planning')),
       body: Column(

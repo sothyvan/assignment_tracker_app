@@ -14,13 +14,13 @@ import 'assignment_form_screen.dart';
 
 enum AssignmentFilter { all, pending, completed }
 
-int _priorityRank(AssignmentPriority? priority) => switch (priority) {
-  AssignmentPriority.high => 0,
-  AssignmentPriority.medium => 1,
-  AssignmentPriority.low => 2,
-  AssignmentPriority.notSet => 3,
-  null => 4, // Completed assignments have no active priority.
-};
+int _priorityRank(AssignmentPriority? priority) {
+  if (priority == AssignmentPriority.high) return 0;
+  if (priority == AssignmentPriority.medium) return 1;
+  if (priority == AssignmentPriority.low) return 2;
+  if (priority == AssignmentPriority.notSet) return 3;
+  return 4; // Completed assignments come last.
+}
 
 class AssignmentListScreen extends StatefulWidget {
   const AssignmentListScreen({
@@ -64,22 +64,30 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
         .showSnackBar(const SnackBar(content: Text('Assignment saved.')));
   }
 
+  bool _matchesFilter(Assignment assignment) {
+    if (_filter == AssignmentFilter.pending) {
+      return assignment.status == AssignmentStatus.pending;
+    }
+    if (_filter == AssignmentFilter.completed) {
+      return assignment.status == AssignmentStatus.completed;
+    }
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final assignments = widget.assignments.where((assignment) {
-      return switch (_filter) {
-        AssignmentFilter.all => true,
-        AssignmentFilter.pending =>
-          assignment.status == AssignmentStatus.pending,
-        AssignmentFilter.completed =>
-          assignment.status == AssignmentStatus.completed,
-      };
-    }).toList();
     final now = DateTime.now();
-    final priorities = {
-      for (final assignment in assignments)
-        assignment: _priorityService.calculatePriority(assignment, now: now),
-    };
+    final assignments = <Assignment>[];
+    final priorities = <Assignment, AssignmentPriority?>{};
+    for (final assignment in widget.assignments) {
+      if (_matchesFilter(assignment)) {
+        assignments.add(assignment);
+        priorities[assignment] = _priorityService.calculatePriority(
+          assignment,
+          now: now,
+        );
+      }
+    }
     assignments.sort((a, b) {
       final byPriority = _priorityRank(priorities[a])
           .compareTo(_priorityRank(priorities[b]));
@@ -146,7 +154,7 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
           ),
           const SizedBox(height: 12),
           if (assignments.isEmpty)
-            const _EmptyResultsSection()
+            _EmptyResultsSection(isEmpty: widget.assignments.isEmpty)
           else
             for (final assignment in assignments) ...[
               _AssignmentTile(
@@ -175,7 +183,9 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
 }
 
 class _EmptyResultsSection extends StatelessWidget {
-  const _EmptyResultsSection();
+  const _EmptyResultsSection({required this.isEmpty});
+
+  final bool isEmpty;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -188,8 +198,10 @@ class _EmptyResultsSection extends StatelessWidget {
           color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
         const SizedBox(height: 12),
-        const Text(
-          'No assignments match this filter.',
+        Text(
+          isEmpty
+              ? 'No assignments yet. Tap Add to get started.'
+              : 'No assignments match this filter.',
           textAlign: TextAlign.center,
         ),
       ],

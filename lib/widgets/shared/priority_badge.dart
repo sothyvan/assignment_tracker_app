@@ -15,29 +15,23 @@ class PriorityBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (name, color, background) = switch (priority) {
-      AssignmentPriority.low => (
-        'Low',
-        AppColors.lowPriority,
-        AppColors.completedTint,
-      ),
-      AssignmentPriority.medium => (
-        'Medium',
-        AppColors.mediumPriority,
-        AppColors.mediumPriorityTint,
-      ),
-      AssignmentPriority.high => (
-        'High',
-        AppColors.highPriority,
-        AppColors.overdueTint,
-      ),
-      AssignmentPriority.notSet ||
-      null => ('Not Set', Colors.grey, AppColors.pendingTint),
-    };
-    final label =
-        shortLabel || priority == null || priority == AssignmentPriority.notSet
-        ? name
-        : '$name priority';
+    String label = 'Not Set';
+    Color color = Colors.grey;
+    Color background = AppColors.pendingTint;
+
+    if (priority == AssignmentPriority.high) {
+      label = shortLabel ? 'High' : 'High priority';
+      color = AppColors.highPriority;
+      background = AppColors.overdueTint;
+    } else if (priority == AssignmentPriority.medium) {
+      label = shortLabel ? 'Medium' : 'Medium priority';
+      color = AppColors.mediumPriority;
+      background = AppColors.mediumPriorityTint;
+    } else if (priority == AssignmentPriority.low) {
+      label = shortLabel ? 'Low' : 'Low priority';
+      color = AppColors.lowPriority;
+      background = AppColors.completedTint;
+    }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

@@ -47,7 +47,7 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
     final otherSessions = widget.store.sessions
         .where((saved) => !session.hasSameIdAs(saved))
         .toList();
-    final capacity = StudyplanningService().calculateCapacity(
+    final capacity = StudyPlanningService().calculateCapacity(
       assignment: assignment,
       availabilityBlocks: widget.availabilityStore.blocks,
       existingSessions: otherSessions,
@@ -119,19 +119,22 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final ordered =
-        widget.store.sessions
-            .where(
-              (session) =>
-                  widget.assignmentId == null ||
-                  session.assignment.id == widget.assignmentId,
-            )
-            .toList()
-          ..sort((a, b) => a.startDateTime.compareTo(b.startDateTime));
+    final ordered = <StudySession>[];
+    for (final session in widget.store.sessions) {
+      if (widget.assignmentId == null ||
+          session.assignment.id == widget.assignmentId) {
+        ordered.add(session);
+      }
+    }
+    ordered.sort((a, b) => a.startDateTime.compareTo(b.startDateTime));
+
     final days = <DateTime, List<StudySession>>{};
     for (final session in ordered) {
       final date = DateUtils.dateOnly(session.startDateTime);
-      (days[date] ??= []).add(session);
+      if (!days.containsKey(date)) {
+        days[date] = [];
+      }
+      days[date]!.add(session);
     }
     return Scaffold(
       appBar: AppBar(title: const Text('Study Plan')),

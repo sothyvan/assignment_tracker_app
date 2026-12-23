@@ -16,10 +16,30 @@ Future<void> tapLabel(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> addHistoryEssay() async {
+  await AssignmentStore().add(
+    Assignment(
+      id: 1,
+      title: 'History essay',
+      subject: Subject(id: 1, name: 'History'),
+      deadline: DateTime.now().add(const Duration(days: 2)),
+    ),
+  );
+}
+
 void main() {
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
+  });
+
+  testWidgets('first launch explains how to add an assignment', (tester) async {
+    await tester.pumpWidget(const AssignmentTrackerApp());
+    await tester.pumpAndSettle();
+    expect(
+      find.text('No assignments yet. Tap Add to get started.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('cancel or confirm deleting the selected subject', (
@@ -51,6 +71,7 @@ void main() {
   testWidgets('editing an assignment protects its saved subject', (
     tester,
   ) async {
+    await addHistoryEssay();
     await tester.pumpWidget(const AssignmentTrackerApp());
     await tester.pumpAndSettle();
     await tapLabel(tester, 'History essay');
@@ -115,6 +136,7 @@ void main() {
   testWidgets(
     'create with a custom subject, complete, filter, and reopen after restart',
     (tester) async {
+      await addHistoryEssay();
       await tester.pumpWidget(const AssignmentTrackerApp());
       await tester.pumpAndSettle();
       await tapLabel(tester, 'Add');
