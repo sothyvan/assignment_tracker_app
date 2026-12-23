@@ -179,6 +179,36 @@ void main() {
     },
   );
 
+  testWidgets(
+    'list refreshes priority and overdue badges on successive ticks',
+    (tester) async {
+      await addHistoryEssay();
+      await tester.pumpWidget(const AssignmentTrackerApp());
+      await tester.pumpAndSettle();
+      final list = tester.widget<AssignmentListScreen>(
+        find.byType(AssignmentListScreen),
+      );
+      final essay = list.assignments.single;
+      expect(find.text('Not Set'), findsOneWidget);
+
+      // Pump advances timers, but DateTime.now() still uses the real clock.
+      essay.estimatedEffort = 1;
+      await tester.pump(const Duration(minutes: 1));
+      expect(find.text('Medium priority'), findsOneWidget);
+      expect(find.text('Overdue'), findsNothing);
+
+      essay.deadline = DateTime.now().subtract(const Duration(hours: 1));
+      await tester.pump(const Duration(minutes: 1));
+      expect(find.text('High priority'), findsOneWidget);
+      expect(find.text('Overdue'), findsOneWidget);
+
+      essay.deadline = DateTime.now().add(const Duration(days: 5));
+      await tester.pump(const Duration(minutes: 1));
+      expect(find.text('Low priority'), findsOneWidget);
+      expect(find.text('Overdue'), findsNothing);
+    },
+  );
+
   testWidgets('list and details refresh overdue labels without a tap', (
     tester,
   ) async {

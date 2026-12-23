@@ -220,9 +220,7 @@ class _AssignmentTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => PriorityClock(builder: _buildScreen);
-
-  Widget _buildScreen(BuildContext context) {
+  Widget build(BuildContext context) {
     final isCompleted = assignment.status == AssignmentStatus.completed;
     final theme = Theme.of(context);
 
@@ -291,7 +289,7 @@ class _AssignmentTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              const Icon(Icons.chevron_right, size: 20),
+              const Icon(Icons.chevron_right),
             ],
           ),
         ),

@@ -110,7 +110,6 @@ class _StudyPlanningScreenState extends State<StudyPlanningScreen> {
                         enoughTime
                             ? Icons.check_circle_outline
                             : Icons.warning_amber_outlined,
-                        size: 20,
                       ),
                       const SizedBox(width: 8),
                       Expanded(child: Text(message)),

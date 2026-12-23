@@ -49,12 +49,10 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
   void initState() {
     super.initState();
     final item = widget.item;
-    _titleController = TextEditingController(text: item?.title ?? '');
+    _titleController = TextEditingController(text: item?.title);
     final effortMinutes = item?.estimatedMinutes ?? 0;
     if (effortMinutes > 0) _effort = Duration(minutes: effortMinutes);
-    _descriptionController = TextEditingController(
-      text: item?.description ?? '',
-    );
+    _descriptionController = TextEditingController(text: item?.description);
     if (item != null) {
       _subject = widget.subjectStore.findByName(item.subject.name);
     }
