@@ -47,6 +47,11 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
     try {
       await widget.store.delete(block.id);
       if (mounted) setState(() {});
+    } on FormatException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -120,9 +125,13 @@ class _AvailabilityDay extends StatelessWidget {
 }
 
 String _timeRange(BuildContext context, AvailabilityBlock block) {
-  String format(Duration time) => TimeOfDay(
-    hour: time.inHours,
-    minute: time.inMinutes.remainder(60),
-  ).format(context);
+  String format(Duration time) {
+    if (time == const Duration(days: 1)) return '24:00';
+    return TimeOfDay(
+      hour: time.inHours,
+      minute: time.inMinutes % 60,
+    ).format(context);
+  }
+
   return '${format(block.startTime)}–${format(block.endTime)}';
 }

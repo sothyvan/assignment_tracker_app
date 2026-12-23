@@ -67,13 +67,37 @@ class StudyPlanningService {
     if (estimate == null || estimate <= 0) {
       throw const FormatException(_missingEffort);
     }
+    return math.max(
+      0,
+      assignment.estimatedMinutes! - _bookedMinutes(assignment, sessions),
+    );
+  }
+
+  int _bookedMinutes(Assignment assignment, List<StudySession> sessions) {
     int booked = 0;
     for (final session in sessions) {
       if (session.assignment.id == assignment.id) {
         booked += session.durationMinutes;
       }
     }
-    return math.max(0, assignment.estimatedMinutes! - booked);
+    return booked;
+  }
+
+  String? assignmentConflict(
+    Assignment assignment,
+    List<StudySession> sessions,
+  ) {
+    final booked = _bookedMinutes(assignment, sessions);
+    if (booked > 0 && (assignment.estimatedMinutes ?? 0) < booked) {
+      return 'You have $booked minutes booked. Keep at least that much effort or remove sessions first.';
+    }
+    for (final session in sessions) {
+      if (session.assignment.id == assignment.id &&
+          session.endDateTime.isAfter(assignment.deadline)) {
+        return 'A study session ends after this deadline. Choose a later deadline or reschedule the session first.';
+      }
+    }
+    return null;
   }
 
   StudyCapacity calculateCapacity({
@@ -150,6 +174,42 @@ class StudyPlanningService {
     );
   }
 
+  bool _fitsSchedule(
+    StudySession session,
+    Map<Weekday, List<_ClockRange>> schedule,
+  ) {
+    final start = session.startDateTime;
+    final end = session.endDateTime;
+    final weekday = Weekday.values[start.weekday - 1];
+    for (final range in schedule[weekday]!) {
+      final availableFrom = _timeOnDay(start, range.start);
+      final availableUntil = _timeOnDay(start, range.end);
+      if (!start.isBefore(availableFrom) && !end.isAfter(availableUntil)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  String? availabilityConflict(
+    List<AvailabilityBlock> current,
+    List<AvailabilityBlock> proposed,
+    List<StudySession> sessions, {
+    DateTime? now,
+  }) {
+    final time = now ?? DateTime.now();
+    final before = _weeklyRanges(current);
+    final after = _weeklyRanges(proposed);
+    for (final session in sessions) {
+      if (!session.endDateTime.isAfter(time)) continue;
+      // An old conflict must not prevent unrelated schedule changes.
+      if (_fitsSchedule(session, before) && !_fitsSchedule(session, after)) {
+        return 'This change conflicts with a study session for "${session.assignment.title}". Move or delete the session first.';
+      }
+    }
+    return null;
+  }
+
   String? validateBooking({
     required StudySession newSession,
     required List<AvailabilityBlock> availabilityBlocks,
@@ -172,27 +232,15 @@ class StudyPlanningService {
     if (start.isBefore(now ?? DateTime.now())) {
       return 'Cannot book a study session in the past.';
     }
-    if (start.year != end.year ||
-        start.month != end.month ||
-        start.day != end.day) {
-      return 'Study sessions must start and end on the same day.';
+    final midnight = DateTime(start.year, start.month, start.day + 1);
+    if (end.isAfter(midnight)) {
+      return 'Study sessions must finish on the same day or at midnight.';
     }
     if (end.isAfter(assignment.deadline)) {
       return 'This session ends after the assignment deadline.';
     }
 
-    final sessionStart = Duration(hours: start.hour, minutes: start.minute);
-    final sessionEnd = Duration(hours: end.hour, minutes: end.minute);
-    final weekday = Weekday.values[start.weekday - 1];
-    final schedule = _weeklyRanges(availabilityBlocks);
-    bool fitsAvailability = false;
-    for (final range in schedule[weekday]!) {
-      if (sessionStart >= range.start && sessionEnd <= range.end) {
-        fitsAvailability = true;
-        break;
-      }
-    }
-    if (!fitsAvailability) {
+    if (!_fitsSchedule(newSession, _weeklyRanges(availabilityBlocks))) {
       return 'This session is outside your availability.';
     }
     for (final session in existingSessions) {

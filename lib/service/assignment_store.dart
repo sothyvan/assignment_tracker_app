@@ -7,13 +7,15 @@ import '../model/availability_block.dart';
 import '../model/study_session.dart';
 import '../model/subject.dart';
 import 'study_planning_service.dart';
+import 'subject_store.dart';
 import 'write_queue.dart';
 
 class AssignmentStore {
-  AssignmentStore({SharedPreferencesAsync? preferences})
+  AssignmentStore(this._subjects, {SharedPreferencesAsync? preferences})
     : _preferences = preferences ?? SharedPreferencesAsync();
 
   static const _storageKey = 'assignment_tracker.assignments.v1';
+  final SubjectStore _subjects;
   final SharedPreferencesAsync _preferences;
   List<Assignment> _assignments = [];
   List<StudySession> _sessions = [];
@@ -52,8 +54,25 @@ class AssignmentStore {
     _sessions = sessions;
   }
 
+  void _validateAssignment(Assignment assignment) {
+    if (assignment.title.trim().isEmpty) {
+      throw const FormatException('Enter an assignment title.');
+    }
+    // Older assignments can have a different ID for the same subject name.
+    if (_subjects.findByName(assignment.subject.name) == null) {
+      throw const FormatException('Choose a saved subject.');
+    }
+    final hours = assignment.estimatedEffort;
+    if (hours != null && (!hours.isFinite || hours < 1 / 60)) {
+      throw const FormatException(
+        'Estimated effort must be at least one minute.',
+      );
+    }
+  }
+
   Future<void> add(Assignment assignment) {
     return _writes.enqueue(() {
+      _validateAssignment(assignment);
       final updated = _assignments.toList();
       updated.add(assignment);
       return _persist(updated, _sessions);
@@ -64,6 +83,13 @@ class AssignmentStore {
     return _writes.enqueue(() {
       final index = _assignments.indexWhere((item) => item.id == assignment.id);
       if (index == -1) throw StateError('Assignment no longer exists.');
+
+      _validateAssignment(assignment);
+      final conflict = StudyPlanningService().assignmentConflict(
+        assignment,
+        _sessions,
+      );
+      if (conflict != null) throw FormatException(conflict);
 
       final updated = _assignments.toList();
       updated[index] = assignment;

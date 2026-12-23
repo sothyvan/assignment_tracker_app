@@ -19,9 +19,9 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  final _assignmentStore = AssignmentStore();
   final _subjectStore = SubjectStore();
-  final _availabilityStore = AvailabilityStore();
+  late final _assignmentStore = AssignmentStore(_subjectStore);
+  late final _availabilityStore = AvailabilityStore(_assignmentStore);
   int _selectedIndex = 0;
   bool _isLoading = true;
   String? _loadError;

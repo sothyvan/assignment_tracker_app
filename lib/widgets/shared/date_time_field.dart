@@ -14,6 +14,7 @@ class DateTimeField extends StatelessWidget {
     required this.onChanged,
     this.errorText,
     this.displayValue,
+    this.endOfDay,
   });
 
   final String label;
@@ -22,6 +23,8 @@ class DateTimeField extends StatelessWidget {
   final ValueChanged<DateTime?> onChanged;
   final String? errorText;
   final String? displayValue;
+  // End fields can also select midnight at the start of the next day.
+  final DateTime? endOfDay;
 
   Future<void> _pick(BuildContext context) async {
     var selected = value ?? DateTime.now();
@@ -45,20 +48,20 @@ class DateTimeField extends StatelessWidget {
     if (pickerMode != DateTimePickerMode.date) {
       final time = await _pickWheelTime(context, selected);
       if (!context.mounted || time == null) return;
-      selected = DateTime(
-        selected.year,
-        selected.month,
-        selected.day,
-        time.hour,
-        time.minute,
-      );
+      selected = time;
     }
     onChanged(selected);
   }
 
-  Future<TimeOfDay?> _pickWheelTime(BuildContext context, DateTime initial) {
-    var draft = TimeOfDay.fromDateTime(initial);
-    return showModalBottomSheet<TimeOfDay>(
+  Future<DateTime?> _pickWheelTime(BuildContext context, DateTime initial) {
+    final midnight = endOfDay;
+    final day = midnight == null
+        ? initial
+        : DateTime(midnight.year, midnight.month, midnight.day - 1);
+    DateTime onDay(DateTime time) =>
+        DateTime(day.year, day.month, day.day, time.hour, time.minute);
+    var draft = initial == midnight ? initial : onDay(initial);
+    return showModalBottomSheet<DateTime>(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
@@ -95,6 +98,11 @@ class DateTimeField extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (midnight != null)
+                  TextButton(
+                    onPressed: () => Navigator.pop(sheetContext, midnight),
+                    child: const Text('End of day (24:00)'),
+                  ),
                 const Divider(height: 1),
                 Expanded(
                   child: ScrollConfiguration(
@@ -110,8 +118,7 @@ class DateTimeField extends StatelessWidget {
                       use24hFormat: MediaQuery.alwaysUse24HourFormatOf(
                         sheetContext,
                       ),
-                      onDateTimeChanged: (time) =>
-                          draft = TimeOfDay.fromDateTime(time),
+                      onDateTimeChanged: (time) => draft = onDay(time),
                     ),
                   ),
                 ),
@@ -126,6 +133,7 @@ class DateTimeField extends StatelessWidget {
   String _displayText(BuildContext context) {
     final selected = value;
     if (selected == null) return '';
+    if (selected == endOfDay) return '24:00';
     final time = TimeOfDay.fromDateTime(selected).format(context);
     if (pickerMode == DateTimePickerMode.time) return time;
     final date = MaterialLocalizations.of(context).formatMediumDate(selected);

@@ -42,6 +42,59 @@ void main() {
     now: monday(8),
   );
 
+  test('the last minute of a day is bookable only with midnight coverage', () {
+    final midnight = DateTime(2030, 1, 8);
+    essay.deadline = midnight;
+    final booking = session(monday(23, 59), midnight);
+    final blocks = [block(23, 24)];
+    final capacity = planner.calculateCapacity(
+      assignment: essay,
+      availabilityBlocks: blocks,
+      existingSessions: [],
+      now: monday(23, 59),
+    );
+    expect(capacity.freeMinutes, 1);
+    expect(
+      planner.validateBooking(
+        newSession: booking,
+        availabilityBlocks: blocks,
+        existingSessions: [],
+        now: monday(23),
+      ),
+      isNull,
+    );
+    expect(
+      planner.validateBooking(
+        newSession: booking,
+        availabilityBlocks: [block(22, 23)],
+        existingSessions: [],
+        now: monday(22),
+      ),
+      contains('outside'),
+    );
+    expect(
+      planner.availabilityConflict(blocks, [], [booking], now: monday(23)),
+      isNotNull,
+    );
+  });
+
+  test('availability protects ongoing sessions until their end time', () {
+    final blocks = [block(9, 11)];
+    final bookings = [session(monday(9), monday(10))];
+    expect(
+      planner.availabilityConflict(blocks, [], bookings, now: monday(9, 59)),
+      isNotNull,
+    );
+    expect(
+      planner.availabilityConflict(blocks, [], bookings, now: monday(10)),
+      isNull,
+    );
+    expect(
+      planner.availabilityConflict([], blocks, bookings, now: monday(8)),
+      isNull,
+    );
+  });
+
   test('recurring capacity clips partial minutes, the deadline, and other assignments', () {
     essay.deadline = DateTime(2030, 1, 14, 9, 30, 45);
     final result = planner.calculateCapacity(

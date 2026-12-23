@@ -1,9 +1,10 @@
 import 'package:assignment_tracker_app/main.dart';
 import 'package:assignment_tracker_app/model/assignment.dart';
 import 'package:assignment_tracker_app/model/availability_block.dart';
-import 'package:assignment_tracker_app/model/subject.dart';
+import 'package:assignment_tracker_app/service/subject_store.dart';
 import 'package:assignment_tracker_app/service/assignment_store.dart';
 import 'package:assignment_tracker_app/service/availability_store.dart';
+import 'package:assignment_tracker_app/screens/assignment_list_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -17,11 +18,12 @@ Future<void> tapLabel(WidgetTester tester, String label) async {
 }
 
 Future<void> addHistoryEssay() async {
-  await AssignmentStore().add(
+  final subjects = SubjectStore();
+  await AssignmentStore(subjects).add(
     Assignment(
       id: 1,
       title: 'History essay',
-      subject: Subject(id: 1, name: 'History'),
+      subject: await subjects.add('History'),
       deadline: DateTime.now().add(const Duration(days: 2)),
     ),
   );
@@ -31,6 +33,80 @@ void main() {
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
+  });
+
+  testWidgets('edit availability, book and reopen a session ending at 24:00', (
+    tester,
+  ) async {
+    final subjects = SubjectStore();
+    final store = AssignmentStore(subjects);
+    final availability = AvailabilityStore(store);
+    final today = DateTime.now();
+    final start = DateTime(today.year, today.month, today.day + 1, 23);
+    final midnight = DateTime(start.year, start.month, start.day + 1);
+    await store.add(
+      Assignment(
+        id: 1,
+        title: 'Night study',
+        subject: await subjects.add('Math'),
+        deadline: midnight,
+        estimatedEffort: 1,
+      ),
+    );
+    await availability.save(
+      day: Weekday.values[start.weekday - 1],
+      start: const Duration(hours: 23),
+      end: const Duration(hours: 23, minutes: 30),
+    );
+    await tester.pumpWidget(const AssignmentTrackerApp());
+    await tester.pumpAndSettle();
+    await tapLabel(tester, 'Availability');
+    await tapLabel(tester, 'Edit');
+    await tester.tap(find.byIcon(Icons.schedule_outlined).last);
+    await tester.pumpAndSettle();
+    await tapLabel(tester, 'End of day (24:00)');
+    await tapLabel(tester, 'Save block');
+    await availability.load();
+    expect(availability.blocks.single.endTime.inMinutes, 1440);
+    expect(find.textContaining('24:00'), findsOneWidget);
+    await tapLabel(tester, 'Assignments');
+    await tapLabel(tester, 'Night study');
+    await tapLabel(tester, 'Plan Study Time');
+    await tapLabel(tester, 'Book a session');
+    expect(find.text('24:00'), findsOneWidget);
+    await tapLabel(tester, 'Save session');
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tapLabel(tester, 'Edit');
+    expect(find.text('24:00'), findsOneWidget);
+    await tapLabel(tester, 'Save session');
+    await store.load();
+    expect(store.sessions.single.endDateTime, midnight);
+  });
+
+  testWidgets('list and details refresh overdue labels without a tap', (
+    tester,
+  ) async {
+    await addHistoryEssay();
+    await tester.pumpWidget(const AssignmentTrackerApp());
+    await tester.pumpAndSettle();
+    final list = tester.widget<AssignmentListScreen>(
+      find.byType(AssignmentListScreen),
+    );
+    final essay = list.assignments.single;
+    expect(find.text('Overdue'), findsNothing);
+    expect(find.text('Not Set'), findsOneWidget);
+    essay.deadline = DateTime(2001);
+    await tester.pump(const Duration(minutes: 1));
+    expect(find.text('Overdue'), findsOneWidget);
+    expect(find.text('High priority'), findsOneWidget);
+    await tapLabel(tester, 'History essay');
+    expect(find.text('Overdue'), findsWidgets);
+    essay.deadline = DateTime(2099);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(find.text('Overdue'), findsNothing);
   });
 
   testWidgets('first launch explains how to add an assignment', (tester) async {
@@ -85,9 +161,10 @@ void main() {
   testWidgets(
     'list orders by priority and filters update after edit and deletion',
     (tester) async {
-      final store = AssignmentStore();
+      final subjects = SubjectStore();
+      final store = AssignmentStore(subjects);
       final now = DateTime.now();
-      final subject = Subject(id: 1, name: 'History');
+      final subject = await subjects.add('History');
       for (final (id, title, hours) in [
         (1, 'Low task', 100),
         (2, 'High task', 5),
@@ -188,17 +265,18 @@ void main() {
     (tester) async {
       final today = DateTime.now();
       final start = DateTime(today.year, today.month, today.day + 1, 9);
-      final store = AssignmentStore();
+      final subjects = SubjectStore();
+      final store = AssignmentStore(subjects);
       await store.add(
         Assignment(
           id: 42,
           title: 'Lab report',
-          subject: Subject(id: 2, name: 'Biology'),
+          subject: await subjects.add('Biology'),
           deadline: start.add(const Duration(minutes: 45)),
           estimatedEffort: 1,
         ),
       );
-      final availability = AvailabilityStore();
+      final availability = AvailabilityStore(store);
       await availability.save(
         day: Weekday.values[start.weekday - 1],
         start: const Duration(hours: 9),
@@ -218,6 +296,33 @@ void main() {
       await tapLabel(tester, 'Save session');
       await store.load();
       expect(store.sessions.single.durationMinutes, 45);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tapLabel(tester, 'Assignments');
+      await tapLabel(tester, 'Lab report');
+      await tapLabel(tester, 'Edit');
+      final clear = find.byTooltip('Clear estimated effort');
+      await tester.ensureVisible(clear);
+      await tester.pumpAndSettle();
+      await tester.tap(clear);
+      await tester.pumpAndSettle();
+      await tapLabel(tester, 'Save');
+      expect(find.textContaining('45 minutes booked'), findsOneWidget);
+      await tapLabel(tester, 'Cancel');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tapLabel(tester, 'Availability');
+      await tapLabel(tester, 'Delete');
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('conflicts with a study session'),
+        findsOneWidget,
+      );
+      await availability.load();
+      expect(availability.blocks, hasLength(1));
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
       await tapLabel(tester, 'Assignments');
       await tapLabel(tester, 'Lab report');
       await tapLabel(tester, 'View saved sessions');

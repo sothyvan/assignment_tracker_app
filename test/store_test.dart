@@ -14,15 +14,201 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
+  late SubjectStore subjects;
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
+    subjects = SubjectStore();
   });
 
+  test(
+    'assignment saves require a title, saved subject and positive effort',
+    () async {
+      final store = AssignmentStore(subjects);
+      final subject = await subjects.add('Math');
+      final valid = Assignment(
+        id: 1,
+        title: 'Quiz',
+        subject: subject,
+        deadline: DateTime(2020),
+      );
+      final invalid = valid.withStatus(valid.status);
+      invalid.title = '   ';
+      await expectLater(store.add(invalid), throwsFormatException);
+      invalid.title = 'Quiz';
+      for (final hours in [0.0, -1.0, double.nan, double.infinity]) {
+        invalid.estimatedEffort = hours;
+        await expectLater(store.add(invalid), throwsFormatException);
+      }
+      final unknown = Assignment(
+        id: 1,
+        title: 'Quiz',
+        subject: Subject(id: 1, name: 'Missing'),
+        deadline: valid.deadline,
+      );
+      await expectLater(store.add(unknown), throwsFormatException);
+      expect(store.assignments, isEmpty);
+      await store.add(valid);
+      await expectLater(store.update(unknown), throwsFormatException);
+      invalid.estimatedEffort = 0;
+      await expectLater(store.update(invalid), throwsFormatException);
+      await store.load();
+      expect(store.assignments.single.estimatedEffort, isNull);
+      expect(store.assignments.single.subject.name, 'Math');
+    },
+  );
+
+  test(
+    'availability accepts 00:00 to 24:00 and rejects out-of-day times',
+    () async {
+      final store = AvailabilityStore(AssignmentStore(subjects));
+      Future<void> save(int start, int end) => store.save(
+        day: Weekday.monday,
+        start: Duration(minutes: start),
+        end: Duration(minutes: end),
+      );
+      await expectLater(save(-1, 1), throwsFormatException);
+      await expectLater(save(1439, 1441), throwsFormatException);
+      await expectLater(
+        store.save(
+          day: Weekday.monday,
+          start: const Duration(seconds: 1),
+          end: const Duration(minutes: 1),
+        ),
+        throwsFormatException,
+      );
+      await save(0, 1440);
+      await store.load();
+      expect(store.blocks.single.endTime.inMinutes, 1440);
+    },
+  );
+
+  test(
+    'availability protects bookings spanning adjacent blocks until removed',
+    () async {
+      final store = AssignmentStore(subjects);
+      final availability = AvailabilityStore(store);
+      final today = DateTime.now();
+      final start = DateTime(today.year, today.month, today.day + 1, 9, 30);
+      final day = Weekday.values[start.weekday - 1];
+      final assignment = Assignment(
+        id: 1,
+        title: 'Essay',
+        subject: await subjects.add('English'),
+        deadline: start.add(const Duration(hours: 3)),
+        estimatedEffort: 1,
+      );
+      await store.add(assignment);
+      await availability.save(
+        day: day,
+        start: const Duration(hours: 9),
+        end: const Duration(hours: 10),
+      );
+      await availability.save(
+        day: day,
+        start: const Duration(hours: 10),
+        end: const Duration(hours: 11),
+      );
+      final id = availability.blocks.first.id;
+      final session = StudySession(
+        id: 1,
+        assignment: assignment,
+        startDateTime: start,
+        endDateTime: start.add(const Duration(hours: 1)),
+      );
+      await store.bookSession(session, availability.blocks);
+      await expectLater(availability.delete(id), throwsFormatException);
+      await expectLater(
+        availability.save(
+          id: id,
+          day: day,
+          start: const Duration(hours: 9),
+          end: const Duration(hours: 9, minutes: 59),
+        ),
+        throwsFormatException,
+      );
+      await expectLater(
+        availability.save(
+          id: id,
+          day: Weekday.values[start.weekday % 7],
+          start: const Duration(hours: 9),
+          end: const Duration(hours: 10),
+        ),
+        throwsFormatException,
+      );
+      await availability.load();
+      expect(
+        availability.blocksFor(day).first.endTime,
+        const Duration(hours: 10),
+      );
+      expect(availability.blocksFor(day), hasLength(2));
+      await availability.save(
+        id: id,
+        day: day,
+        start: const Duration(hours: 9, minutes: 30),
+        end: const Duration(hours: 10),
+      );
+      await store.deleteSession(session);
+      await availability.delete(id);
+      expect(availability.blocks, hasLength(1));
+    },
+  );
+
+  test(
+    'assignment edits respect all booked minutes and the latest end',
+    () async {
+      final store = AssignmentStore(subjects);
+      final today = DateTime.now();
+      final start = DateTime(today.year, today.month, today.day + 1, 9);
+      final end = start.add(const Duration(hours: 2));
+      final assignment = Assignment(
+        id: 1,
+        title: 'Essay',
+        subject: await subjects.add('English'),
+        deadline: end.add(const Duration(hours: 1)),
+        estimatedEffort: 3,
+      );
+      await store.add(assignment);
+      final block = AvailabilityBlock(
+        id: 1,
+        dayOfWeek: Weekday.values[start.weekday - 1],
+        startTime: const Duration(hours: 9),
+        endTime: const Duration(hours: 11),
+      );
+      for (int i = 0; i < 2; i++) {
+        await store.bookSession(
+          StudySession(
+            id: i,
+            assignment: assignment,
+            startDateTime: start.add(Duration(hours: i)),
+            endDateTime: start.add(Duration(hours: i + 1)),
+          ),
+          [block],
+        );
+      }
+      final edit = assignment.withStatus(assignment.status);
+      edit.estimatedEffort = 119 / 60;
+      await expectLater(store.update(edit), throwsFormatException);
+      edit.estimatedEffort = null;
+      await expectLater(store.update(edit), throwsFormatException);
+      edit.estimatedEffort = 2;
+      edit.deadline = end.subtract(const Duration(minutes: 1));
+      await expectLater(store.update(edit), throwsFormatException);
+      await store.load();
+      expect(store.assignments.single.estimatedMinutes, 180);
+      expect(store.assignments.single.deadline, assignment.deadline);
+      expect(store.sessions, hasLength(2));
+      edit.deadline = end;
+      await store.update(edit);
+      await store.load();
+      expect(store.assignments.single.estimatedMinutes, 120);
+      expect(store.sessions.last.assignment.deadline, end);
+    },
+  );
+
   test('first launch starts empty and deleted data stays empty', () async {
-    final assignments = AssignmentStore();
-    final subjects = SubjectStore();
-    final availability = AvailabilityStore();
+    final assignments = AssignmentStore(subjects);
+    final availability = AvailabilityStore(assignments);
 
     Future<void> checkEmpty() async {
       await assignments.load();
@@ -58,8 +244,7 @@ void main() {
   test(
     'subject deletion tracks saved assignments and survives reload',
     () async {
-      final store = AssignmentStore();
-      final subjects = SubjectStore();
+      final store = AssignmentStore(subjects);
       await subjects.load(store.assignmentSubjects);
       await subjects.add('History');
       await subjects.add('Literature');
@@ -97,11 +282,10 @@ void main() {
       'assignment_tracker.assignments.v1',
       jsonEncode([legacy.toJson()]),
     );
-    final store = AssignmentStore();
+    final store = AssignmentStore(subjects);
     await store.load();
     expect(store.assignments.single.title, 'Field report');
     expect(store.sessions, isEmpty);
-    final subjects = SubjectStore();
     await subjects.add('History'); // The legacy record also uses ID 1.
     await subjects.load(store.assignments.map((a) => a.subject));
     expect(subjects.findByName('ecology')?.id, isNot(1));
@@ -119,7 +303,7 @@ void main() {
   });
 
   test('availability rejects invalid edits and saves adjacent blocks independently by day', () async {
-    final store = AvailabilityStore();
+    final store = AvailabilityStore(AssignmentStore(subjects));
     await store.load();
     Future<void> save(
       int start,
@@ -140,7 +324,7 @@ void main() {
     await expectLater(save(8, 8), throwsFormatException);
     await expectLater(save(9, 8), throwsFormatException);
     await save(7, 10, id: earlyId);
-    final restored = AvailabilityStore();
+    final restored = AvailabilityStore(AssignmentStore(subjects));
     await restored.load();
     expect(restored.blocksFor(Weekday.monday).map((b) => b.startTime.inHours), [
       7,
@@ -155,14 +339,14 @@ void main() {
   test(
     'session edits, completion, reopening and cascade deletion persist',
     () async {
-      final store = AssignmentStore();
+      final store = AssignmentStore(subjects);
       await store.load();
       final today = DateTime.now();
       final start = DateTime(today.year, today.month, today.day + 3, 9);
       final assignment = Assignment(
         id: 42,
         title: 'Field report',
-        subject: Subject(id: 4, name: 'Ecology'),
+        subject: await subjects.add('Ecology'),
         deadline: start.add(const Duration(hours: 4)),
         estimatedEffort: 1,
       );
@@ -184,7 +368,7 @@ void main() {
       await store.bookSession(booking(0), blocks);
       await store.updateSession(booking(1), blocks);
       await store.update(assignment.withStatus(AssignmentStatus.completed));
-      final restored = AssignmentStore();
+      final restored = AssignmentStore(subjects);
       await restored.load();
       expect(
         restored.sessions.single.startDateTime,
