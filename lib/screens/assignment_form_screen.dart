@@ -156,7 +156,7 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: !_saving,
+    canPop: !_saving && !_deletingSubject,
     child: Scaffold(
       appBar: AppBar(title: const Text('Assignment Form')),
       body: AbsorbPointer(
@@ -289,7 +289,9 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
               FormActionBar(
                 saveLabel: 'Save',
                 onSave: _deletingSubject ? null : _save,
-                onCancel: () => Navigator.of(context).pop(),
+                onCancel: _deletingSubject
+                    ? null
+                    : () => Navigator.of(context).pop(),
               ),
             ],
           ),

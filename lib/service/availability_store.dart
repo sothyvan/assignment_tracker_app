@@ -33,17 +33,16 @@ class AvailabilityStore {
       _blocks = [];
       return;
     }
-    _blocks = (jsonDecode(stored) as List<dynamic>)
-        .map((item) => AvailabilityBlock.fromJson(item as Map<String, dynamic>))
-        .toList();
+    final saved = <AvailabilityBlock>[];
+    for (final entry in jsonDecode(stored) as List<dynamic>) {
+      final block = AvailabilityBlock.fromJson(entry as Map<String, dynamic>);
+      _validateTimes(block.startTime, block.endTime);
+      saved.add(block);
+    }
+    _blocks = saved;
   }
 
-  Future<void> save({
-    int? id,
-    required Weekday day,
-    required Duration start,
-    required Duration end,
-  }) => _writes.enqueue(() {
+  void _validateTimes(Duration start, Duration end) {
     if (start < Duration.zero || end > const Duration(days: 1)) {
       throw const FormatException('Choose times between 00:00 and 24:00.');
     }
@@ -54,6 +53,15 @@ class AvailabilityStore {
     if (start >= end) {
       throw const FormatException('Start time must be earlier than end time.');
     }
+  }
+
+  Future<void> save({
+    int? id,
+    required Weekday day,
+    required Duration start,
+    required Duration end,
+  }) => _writes.enqueue(() {
+    _validateTimes(start, end);
     for (final block in _blocks) {
       if (block.id == id || block.dayOfWeek != day) continue;
       if (start < block.endTime && block.startTime < end) {

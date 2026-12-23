@@ -82,7 +82,10 @@ class _AvailabilityFormScreenState extends State<AvailabilityFormScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) =>
+      PopScope(canPop: !_saving, child: _buildForm(context));
+
+  Widget _buildForm(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Availability Block Form')),
     body: Column(
       children: [

@@ -23,7 +23,7 @@ class _AppShellState extends State<AppShell> {
   late final _assignmentStore = AssignmentStore(_subjectStore);
   late final _availabilityStore = AvailabilityStore(_assignmentStore);
   int _selectedIndex = 0;
-  bool _isLoading = true;
+  bool _isLoading = false;
   String? _loadError;
 
   @override
@@ -33,18 +33,30 @@ class _AppShellState extends State<AppShell> {
   }
 
   Future<void> _loadData() async {
+    if (_isLoading) return;
+    setState(() {
+      _isLoading = true;
+      _loadError = null;
+    });
+
+    String collection = 'assignments and study sessions';
     try {
       await _assignmentStore.load();
-      await _subjectStore.load(_assignmentStore.assignmentSubjects);
+      collection = 'weekly availability';
       await _availabilityStore.load();
-      if (!mounted) return;
-      setState(() => _isLoading = false);
+      // Load subjects last because older assignments may need their subjects saved.
+      collection = 'subjects';
+      await _subjectStore.load(_assignmentStore.assignmentSubjects);
     } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _loadError = error.toString();
-        _isLoading = false;
-      });
+      final invalid =
+          error is FormatException ||
+          error is TypeError ||
+          error is ArgumentError;
+      _loadError = invalid
+          ? 'There is a problem with your saved $collection. Retry reads the records again without deleting them.'
+          : 'Could not load your $collection. Check your device storage and try again.';
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -116,9 +128,20 @@ class _AppShellState extends State<AppShell> {
     }
     if (_loadError != null) {
       return Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
-          child: Text('Could not load saved data: $_loadError'),
+          child: Column(
+            children: [
+              Text(
+                'Could not open saved data',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 12),
+              Text(_loadError!, textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              FilledButton(onPressed: _loadData, child: const Text('Retry')),
+            ],
+          ),
         ),
       );
     }
@@ -158,11 +181,13 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(child: _buildBody(context)),
-      bottomNavigationBar: AppBottomNavigation(
-        currentIndex: _selectedIndex,
-        onDestinationSelected: (index) =>
-            setState(() => _selectedIndex = index),
-      ),
+      bottomNavigationBar: _isLoading || _loadError != null
+          ? null
+          : AppBottomNavigation(
+              currentIndex: _selectedIndex,
+              onDestinationSelected: (index) =>
+                  setState(() => _selectedIndex = index),
+            ),
     );
   }
 }

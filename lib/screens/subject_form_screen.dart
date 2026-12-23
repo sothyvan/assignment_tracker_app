@@ -47,7 +47,10 @@ class _SubjectFormScreenState extends State<SubjectFormScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) =>
+      PopScope(canPop: !_saving, child: _buildForm(context));
+
+  Widget _buildForm(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Subject Form')),
     body: Column(
       children: [

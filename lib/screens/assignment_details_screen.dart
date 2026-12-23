@@ -112,7 +112,10 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => PriorityClock(builder: _buildScreen);
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_saving,
+    child: PriorityClock(builder: _buildScreen),
+  );
 
   Widget _buildScreen(BuildContext context) {
     final priorityService = PriorityService();
