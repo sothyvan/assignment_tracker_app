@@ -68,6 +68,9 @@ class _SubjectFormScreenState extends State<SubjectFormScreen> {
                 const SizedBox(height: 6),
                 TextFormField(
                   controller: _nameController,
+                  decoration: const InputDecoration(
+                    hintText: 'Enter subject name',
+                  ),
                   readOnly: _saving,
                   validator: widget.subjectStore.validateName,
                 ),
