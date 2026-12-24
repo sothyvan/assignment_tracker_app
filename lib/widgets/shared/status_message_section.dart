@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../app/app_colors.dart';
+
 class StatusMessageSection extends StatelessWidget {
   const StatusMessageSection({
     super.key,
@@ -13,10 +15,7 @@ class StatusMessageSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.errorContainer,
-      borderRadius: BorderRadius.circular(8),
-    ),
+    decoration: panelDecoration,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

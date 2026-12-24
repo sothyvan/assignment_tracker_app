@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../model/assignment.dart';
@@ -8,7 +6,10 @@ import '../service/study_planning_service.dart';
 import '../utils/date_formatters.dart';
 import '../widgets/shared/date_time_field.dart';
 import '../widgets/shared/form_action_bar.dart';
+import '../widgets/shared/preview_widgets.dart';
 import '../widgets/shared/status_message_section.dart';
+
+import 'dart:math' as math;
 
 class StudySessionFormScreen extends StatefulWidget {
   const StudySessionFormScreen({
@@ -133,7 +134,7 @@ class _StudySessionFormScreenState extends State<StudySessionFormScreen> {
     return PopScope(
       canPop: !_saving,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Study Session Form')),
+        appBar: pageHeader(context, 'Study Session Form'),
         body: Column(
           children: [
             Expanded(

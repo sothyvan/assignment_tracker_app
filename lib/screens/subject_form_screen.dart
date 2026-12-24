@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../service/subject_store.dart';
 import '../widgets/shared/form_action_bar.dart';
+import '../widgets/shared/preview_widgets.dart';
 
 class SubjectFormScreen extends StatefulWidget {
   const SubjectFormScreen({super.key, required this.subjectStore});
@@ -51,7 +52,7 @@ class _SubjectFormScreenState extends State<SubjectFormScreen> {
       PopScope(canPop: !_saving, child: _buildForm(context));
 
   Widget _buildForm(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Subject Form')),
+    appBar: pageHeader(context, 'Subject Form'),
     body: Column(
       children: [
         Expanded(

@@ -9,6 +9,7 @@ import '../widgets/shared/confirm_delete_dialog.dart';
 import '../widgets/shared/date_time_field.dart';
 import '../widgets/shared/duration_field.dart';
 import '../widgets/shared/form_action_bar.dart';
+import '../widgets/shared/preview_widgets.dart';
 import '../widgets/shared/status_message_section.dart';
 import 'subject_form_screen.dart';
 
@@ -156,7 +157,7 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_saving && !_deletingSubject,
     child: Scaffold(
-      appBar: AppBar(title: const Text('Assignment Form')),
+      appBar: pageHeader(context, 'Assignment Form'),
       body: AbsorbPointer(
         absorbing: _saving,
         child: Form(

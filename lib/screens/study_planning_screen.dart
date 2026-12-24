@@ -6,6 +6,7 @@ import '../model/availability_block.dart';
 import '../model/study_session.dart';
 import '../service/study_planning_service.dart';
 import '../utils/date_formatters.dart';
+import '../widgets/shared/preview_widgets.dart';
 import 'study_session_form_screen.dart';
 
 class StudyPlanningScreen extends StatefulWidget {
@@ -79,7 +80,7 @@ class _StudyPlanningScreenState extends State<StudyPlanningScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Study Planning')),
+      appBar: pageHeader(context, 'Study Planning'),
       body: Column(
         children: [
           Expanded(
@@ -97,12 +98,7 @@ class _StudyPlanningScreenState extends State<StudyPlanningScreen> {
                 const SizedBox(height: 7),
                 Container(
                   padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: enoughTime
-                        ? AppColors.completedTint
-                        : AppColors.overdueTint,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                  decoration: panelDecoration,
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -142,6 +138,7 @@ class _StudyPlanningScreenState extends State<StudyPlanningScreen> {
     child: Row(
       children: [
         Expanded(child: Text(label)),
+        const SizedBox(width: 12),
         Text(value),
       ],
     ),

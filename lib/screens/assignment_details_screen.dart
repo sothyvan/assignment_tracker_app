@@ -6,6 +6,7 @@ import '../service/priority_service.dart';
 import '../service/subject_store.dart';
 import '../utils/date_formatters.dart';
 import '../widgets/shared/confirm_delete_dialog.dart';
+import '../widgets/shared/preview_widgets.dart';
 import '../widgets/shared/priority_badge.dart';
 import '../widgets/shared/priority_clock.dart';
 import '../widgets/shared/status_badge.dart';
@@ -124,8 +125,9 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
     final isCompleted = item.status == AssignmentStatus.completed;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Assignment Details'),
+      appBar: pageHeader(
+        context,
+        'Assignment Details',
         actions: [
           Padding(
             padding: const EdgeInsets.only(top: 7, bottom: 7, right: 8),

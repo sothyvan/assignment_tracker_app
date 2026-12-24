@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../app/app_colors.dart';
 import '../model/assignment.dart';
 import '../model/assignment_priority.dart';
 import '../model/assignment_status.dart';
 import '../service/priority_service.dart';
 import '../service/subject_store.dart';
 import '../utils/date_formatters.dart';
+import '../widgets/shared/preview_widgets.dart';
 import '../widgets/shared/priority_badge.dart';
 import '../widgets/shared/priority_clock.dart';
 import '../widgets/shared/status_badge.dart';
@@ -77,6 +79,7 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
 
   Widget _buildScreen(BuildContext context) {
     final now = DateTime.now();
+    final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
     final assignments = widget.assignments.where(_matchesFilter).toList();
     final priorities = <Assignment, AssignmentPriority?>{};
     for (final assignment in assignments) {
@@ -94,8 +97,9 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
     });
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Assignment List'),
+      appBar: pageHeader(
+        context,
+        'Assignment List',
         actions: [WireframeAddButton(onPressed: _openAddForm)],
       ),
       body: ListView(
@@ -117,21 +121,23 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
               padding: const WidgetStatePropertyAll(
                 EdgeInsets.symmetric(horizontal: 4, vertical: 8),
               ),
-              side: const WidgetStatePropertyAll(
-                BorderSide(color: Colors.black),
-              ),
+              side: const WidgetStatePropertyAll(outline),
               shape: WidgetStatePropertyAll(
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               backgroundColor: WidgetStateProperty.resolveWith(
                 (states) => states.contains(WidgetState.selected)
-                    ? Colors.black
-                    : Colors.white,
+                    ? AppColors.yellow
+                    : AppColors.ivory,
               ),
-              foregroundColor: WidgetStateProperty.resolveWith(
-                (states) => states.contains(WidgetState.selected)
-                    ? Colors.white
-                    : Colors.black,
+              foregroundColor: const WidgetStatePropertyAll(AppColors.ink),
+              textStyle: WidgetStatePropertyAll(
+                Theme.of(context).textTheme.labelLarge!.copyWith(
+                  fontSize: MediaQuery.sizeOf(context).width < 360
+                      ? (15 / scale).clamp(10, 13)
+                      : 13,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               animationDuration: MediaQuery.disableAnimationsOf(context)
                   ? Duration.zero
@@ -171,7 +177,7 @@ class _AssignmentListScreenState extends State<AssignmentListScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 14),
             ],
         ],
       ),
@@ -224,7 +230,7 @@ class _AssignmentTile extends StatelessWidget {
     final isCompleted = assignment.status == AssignmentStatus.completed;
     final theme = Theme.of(context);
 
-    return Card(
+    return PanelCard(
       child: InkWell(
         onTap: onTap,
         child: Padding(

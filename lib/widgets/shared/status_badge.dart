@@ -17,7 +17,7 @@ class StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final background = switch (tone) {
-      StatusTone.neutral => AppColors.pendingTint,
+      StatusTone.neutral => AppColors.ivory,
       StatusTone.completed => AppColors.completedTint,
       StatusTone.overdue => AppColors.overdueTint,
     };
@@ -26,12 +26,13 @@ class StatusBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: AppColors.ink),
+        borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelMedium
-            ?.copyWith(color: Colors.black, fontWeight: FontWeight.w600),
+            ?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w600),
       ),
     );
   }

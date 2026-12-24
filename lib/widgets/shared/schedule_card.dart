@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'preview_widgets.dart';
+
 class ScheduleCard extends StatelessWidget {
   const ScheduleCard({
     super.key,
@@ -23,10 +25,10 @@ class ScheduleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isAvailability = title == null;
     final actionStyle = isAvailability ? _availabilityActionStyle : null;
-    return Card(
+    return PanelCard(
       margin: isAvailability
-          ? const EdgeInsets.only(bottom: 6)
-          : const EdgeInsets.only(top: 8),
+          ? const EdgeInsets.only(bottom: 12)
+          : const EdgeInsets.only(top: 12),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(

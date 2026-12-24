@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../model/availability_block.dart';
 import '../service/availability_store.dart';
 import '../widgets/shared/confirm_delete_dialog.dart';
+import '../widgets/shared/preview_widgets.dart';
 import '../widgets/shared/schedule_card.dart';
 import '../widgets/shared/wireframe_add_button.dart';
 import 'availability_form_screen.dart';
@@ -65,8 +66,9 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Weekly Availability'),
+    appBar: pageHeader(
+      context,
+      'Weekly Availability',
       actions: [WireframeAddButton(onPressed: () => _openForm())],
     ),
     body: ListView(
@@ -105,10 +107,7 @@ class _AvailabilityDay extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: Text(
-            day.label,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
+          child: GroupHeading(day.label),
         ),
         if (blocks.isEmpty)
           const Text('No availability blocks')

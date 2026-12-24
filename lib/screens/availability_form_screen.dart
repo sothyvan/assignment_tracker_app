@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../model/availability_block.dart';
 import '../widgets/shared/date_time_field.dart';
 import '../widgets/shared/form_action_bar.dart';
+import '../widgets/shared/preview_widgets.dart';
 import '../widgets/shared/status_message_section.dart';
 
 class AvailabilityFormScreen extends StatefulWidget {
@@ -86,7 +87,7 @@ class _AvailabilityFormScreenState extends State<AvailabilityFormScreen> {
       PopScope(canPop: !_saving, child: _buildForm(context));
 
   Widget _buildForm(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Availability Block Form')),
+    appBar: pageHeader(context, 'Availability Block Form'),
     body: Column(
       children: [
         Expanded(
