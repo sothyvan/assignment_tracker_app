@@ -249,8 +249,11 @@ void main() {
     await tester.pumpWidget(const AssignmentTrackerApp());
     await tester.pumpAndSettle();
     await tapLabel(tester, 'Add');
+    expect(find.text('Enter assignment title'), findsOneWidget);
+    expect(find.text('Select a subject'), findsOneWidget);
     await tester.enterText(find.byType(TextFormField).first, 'Soil survey');
     await tapLabel(tester, '+ Add subject');
+    expect(find.text('Enter subject name'), findsOneWidget);
     await tester.enterText(find.byType(TextFormField), 'Geography');
     await tapLabel(tester, 'Save subject');
     await tapLabel(tester, 'Delete subject');

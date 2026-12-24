@@ -4,6 +4,7 @@ import 'app_colors.dart';
 
 ThemeData buildAppTheme() {
   const ink = AppColors.ink;
+  const placeholder = Color(0xff706b65);
   const appFont = 'Plus Jakarta Sans';
   const radius = BorderRadius.all(Radius.circular(12));
   const shape = RoundedRectangleBorder(borderRadius: radius);
@@ -13,6 +14,7 @@ ThemeData buildAppTheme() {
   );
   return ThemeData(
     fontFamily: appFont,
+    hintColor: placeholder,
     pageTransitionsTheme: PageTransitionsTheme(
       builders: {
         ...const PageTransitionsTheme().builders,
@@ -82,6 +84,7 @@ ThemeData buildAppTheme() {
       shape: RoundedRectangleBorder(side: outline, borderRadius: panelRadius),
     ),
     inputDecorationTheme: const InputDecorationTheme(
+      hintStyle: TextStyle(color: placeholder),
       contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 13),
       border: inputBorder,
       enabledBorder: inputBorder,

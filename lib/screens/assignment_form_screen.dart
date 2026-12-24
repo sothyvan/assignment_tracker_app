@@ -210,7 +210,11 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
         ],
         Text('Title', style: labelStyle),
         const SizedBox(height: 6),
-        TextFormField(controller: _titleController, validator: _validateTitle),
+        TextFormField(
+          controller: _titleController,
+          decoration: const InputDecoration(hintText: 'Enter assignment title'),
+          validator: _validateTitle,
+        ),
         const SizedBox(height: 16),
         _buildSubjectSection(),
         DateTimeField(
@@ -265,6 +269,7 @@ class _AssignmentFormScreenState extends State<AssignmentFormScreen> {
         const SizedBox(height: 6),
         DropdownButtonFormField<Subject>(
           initialValue: _subject,
+          hint: const Text('Select a subject'),
           isExpanded: true,
           decoration: const InputDecoration(
             prefixIcon: Icon(Icons.book_outlined, size: 20),
