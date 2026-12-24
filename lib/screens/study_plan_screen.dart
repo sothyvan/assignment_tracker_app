@@ -7,6 +7,7 @@ import '../service/availability_store.dart';
 import '../service/study_planning_service.dart';
 import '../utils/date_formatters.dart';
 import '../widgets/shared/confirm_delete_dialog.dart';
+import '../widgets/shared/preview_widgets.dart';
 import '../widgets/shared/schedule_card.dart';
 import 'study_session_form_screen.dart';
 
@@ -132,17 +133,14 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
       days[date]!.add(session);
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('Study Plan')),
+      appBar: pageHeader(context, 'Study Plan'),
       body: days.isEmpty
           ? const Center(child: Text('No saved study sessions.'))
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
               children: [
                 for (final day in days.entries) ...[
-                  Text(
-                    formatDueDate(day.key, includeTime: false),
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+                  GroupHeading(formatDueDate(day.key, includeTime: false)),
                   for (final session in day.value)
                     ScheduleCard(
                       title: session.assignment.title,

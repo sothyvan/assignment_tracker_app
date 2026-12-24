@@ -15,40 +15,38 @@ class PriorityBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    String label = 'Not Set';
-    Color color = Colors.grey;
-    Color background = AppColors.pendingTint;
-
-    if (priority == AssignmentPriority.high) {
-      label = shortLabel ? 'High' : 'High priority';
-      color = AppColors.highPriority;
-      background = AppColors.overdueTint;
-    } else if (priority == AssignmentPriority.medium) {
-      label = shortLabel ? 'Medium' : 'Medium priority';
-      color = AppColors.mediumPriority;
-      background = AppColors.mediumPriorityTint;
-    } else if (priority == AssignmentPriority.low) {
-      label = shortLabel ? 'Low' : 'Low priority';
-      color = AppColors.lowPriority;
-      background = AppColors.completedTint;
-    }
-
+    final (label, background) = switch (priority) {
+      AssignmentPriority.high => (
+        shortLabel ? 'High' : 'High priority',
+        AppColors.highPriority,
+      ),
+      AssignmentPriority.medium => (
+        shortLabel ? 'Medium' : 'Medium priority',
+        AppColors.mediumPriority,
+      ),
+      AssignmentPriority.low => (
+        shortLabel ? 'Low' : 'Low priority',
+        AppColors.lowPriority,
+      ),
+      AssignmentPriority.notSet || null => ('Not Set', AppColors.notSet),
+    };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: AppColors.ink),
+        borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.circle, size: 10, color: color),
+          const Icon(Icons.circle, size: 8, color: AppColors.ink),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
               label,
               style: Theme.of(context).textTheme.labelMedium
-                  ?.copyWith(color: Colors.black, fontWeight: FontWeight.w600),
+                  ?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w600),
             ),
           ),
         ],

@@ -32,6 +32,22 @@ class DateTimeField extends StatelessWidget {
       final date = await showDatePicker(
         context: context,
         initialDate: selected,
+        builder: (context, child) {
+          // Reserve room for the year beside the calendar's month arrows.
+          final theme = DatePickerTheme.of(context);
+          final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
+          if (MediaQuery.sizeOf(context).width >= 360 || scale <= 1) {
+            return child!;
+          }
+          return DatePickerTheme(
+            data: theme.copyWith(
+              toggleButtonTextStyle: theme.toggleButtonTextStyle?.copyWith(
+                fontSize: (13 / scale).clamp(9, 13),
+              ),
+            ),
+            child: child!,
+          );
+        },
         firstDate: DateTime(2000),
         lastDate: DateTime(2100),
       );
@@ -150,7 +166,7 @@ class DateTimeField extends StatelessWidget {
         Text(label, style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: 6),
         InkWell(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(12),
           onTap: () => _pick(context),
           child: InputDecorator(
             decoration: InputDecoration(

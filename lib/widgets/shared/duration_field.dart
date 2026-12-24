@@ -33,7 +33,7 @@ class DurationField extends StatelessWidget {
         ? 'Select estimated effort'
         : '${duration.inHours} hr ${duration.inMinutes.remainder(60)} min';
     return InkWell(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(12),
       onTap: () => _pick(context),
       child: InputDecorator(
         decoration: InputDecoration(
@@ -155,7 +155,9 @@ class _DurationWheelState extends State<_DurationWheel> {
                     Expanded(
                       child: CupertinoPicker.builder(
                         scrollController: _hoursController,
-                        itemExtent: 40,
+                        itemExtent: MediaQuery.textScalerOf(context)
+                            .scale(28)
+                            .clamp(40, 80),
                         onSelectedItemChanged: (hours) =>
                             setState(() => _hours = hours),
                         itemBuilder: (_, index) => index < 0
@@ -168,7 +170,9 @@ class _DurationWheelState extends State<_DurationWheel> {
                     Expanded(
                       child: CupertinoPicker.builder(
                         scrollController: _minutesController,
-                        itemExtent: 40,
+                        itemExtent: MediaQuery.textScalerOf(context)
+                            .scale(28)
+                            .clamp(40, 80),
                         childCount: 60,
                         onSelectedItemChanged: (minutes) =>
                             setState(() => _minutes = minutes),
